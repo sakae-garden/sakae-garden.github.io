@@ -6,13 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
-<meta name="sg-build" content="belc-20261201-1">
+<meta name="sg-build" content="belc-20261201-2">
 <title>ベルクの棚 | 栄ガーデン</title>
 <!--
   ベルクの棚（指示 20261201-1315。杉さん承認 2026-12-01 13:09）。森林公園の右の部屋（ベルク）の面に、何番の菌床を何個・いつ・誰が置いたか。
   - 使う人：ベルクの山内さん・小林さん、森林公園に出勤する従業員。ホームには載せない（URL 直で開く）
-  - ログインなし（ベルクの方は従業員マスタにいない）。入れた人は自由に書く欄で、スマホに覚える（sg.belc.who）
-  - 棚 A〜H・左／右・奥 1〜5（入口側が1）。A は壁際で右の面だけ（半分の幅）。1面 42個。4棚ずつ（A〜D／E〜H）横にスワイプ
+  - ログインなし（ベルクの方は従業員マスタにいない）。入れた人はプルダウンで「ベルク様」「栄ガーデン」の2択（最初はベルク様）。スマホが前に選んだ方を覚える（sg.belc.who）
+  - 棚 A〜H・左／右・奥 1〜5（入口側が1）。A は壁際で右の面だけ（半分の幅＝7棚半・75面）。1面 42個。4棚ずつ（A〜D／E〜H）
+  - 本番 直し1（指示 20261201-1450。杉さん 14:43「今だと4棚しかないですよね」）：棚の上に大きな切り替え「A〜D｜E〜H」（押しても横スワイプでも）。
+    8棚を1画面に収める形は、幅 390px で1面が約19px になり「42個」「12日」（11px で約24px）が入らないので採らなかった
+  - 本番は tougou/belc.html（統合アプリの管理から代表だけリンク）。tougou/next/belc.html は同じ内容
   - 面をタップ＝その面を記録。長押し＝複数選ぶ（続けてタップで足す・外す）→ 下の「〇面を記録する」
   - 置いてある面に記録すると、前の分を「空にした」にしてから置く（GAS belc.set）。履歴の行から取り消せる（belc.undo。行は残る）
   - 履歴：月ごとの置いた数（番手別。請求の根拠。12/1 から）と、直近2か月の記録を週（月〜日）ごとに。週ごとに「確認した」（belc.confirm）
@@ -35,7 +38,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .msg{font-size:14px;color:#b91c1c;padding:6px 16px 0}
 .msg:empty{display:none}
 /* 棚 */
-.pager{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:10px}
+.pager{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:8px}
 .pager::-webkit-scrollbar{display:none}
 .view{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
 .map{display:flex;gap:5px;padding:0 9px}
@@ -56,11 +59,12 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 @keyframes flash{0%,40%{box-shadow:inset 0 0 0 4px #1f6fd1;filter:brightness(1.25)}100%{box-shadow:inset 0 0 0 0 #1f6fd1;filter:none}}
 .b1{background:#8fd19e}.b2{background:#8cbbe9}.b3{background:#f2b26d}.b4{background:#b9b9b9}
 .door{text-align:center;font-size:12px;color:#888;margin:6px 0 2px}
-.pg{display:flex;justify-content:space-between;align-items:center;height:30px;padding:0 10px}
-.pg .dots{font-size:18px;color:#ccc;letter-spacing:6px}
-.pg .dots b{color:#2f5d3a;font-weight:400}
-.pg button{min-width:72px;height:30px;font-size:14px;font-weight:700;color:#2f5d3a}
-.pg button.r{text-align:right}.pg button.l{text-align:left}
+.sw{margin:8px 12px 0}
+.sw .cap{font-size:12px;color:#555;margin-bottom:4px}
+.sw .seg{display:flex;background:#e9e4d8;border-radius:11px;padding:3px;gap:3px}
+.sw .seg button{flex:1;height:40px;border-radius:9px;font-size:19px;font-weight:700;color:#666;letter-spacing:.05em}
+.sw .seg button.on{background:#2f5d3a;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw .seg button small{font-size:12px;font-weight:400;margin-left:4px;opacity:.85}
 .tleg{display:flex;gap:12px;padding:4px 14px;font-size:13px}
 .tleg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:3px}
 .spacer{height:96px}
@@ -121,8 +125,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .dpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text;z-index:1;cursor:pointer}
 .cnt{display:flex;align-items:center;gap:8px;font-size:17px}
 .cnt input{width:120px;height:54px;font-size:26px;font-weight:700;text-align:center;border:2px solid #1f6fd1;border-radius:10px;font-family:inherit;color:#222;outline:none}
-.who input{width:100%;height:50px;font-size:18px;padding:0 12px;border:1.5px solid #9ca3af;border-radius:10px;font-family:inherit;color:#222;outline:none;-webkit-user-select:text;user-select:text}
-.who input:focus,.cnt input:focus{border-color:#1f6fd1}
+.who select{width:100%;height:50px;font-size:18px;padding:0 12px;border:1.5px solid #9ca3af;border-radius:10px;font-family:inherit;color:#222;background:#fff;outline:none}
+.who select:focus,.cnt input:focus{border-color:#1f6fd1}
 .warn{margin-top:14px;padding:10px 12px;background:#fff4e5;border-radius:10px;font-size:15px;color:#8a4b00;font-weight:700}
 .warn[hidden]{display:none}
 .err{font-size:14px;color:#b91c1c;margin-top:10px}
@@ -136,8 +140,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 
 <div class="panel" id="p_tana" hidden>
   <div class="msg" id="tanaMsg"></div>
+  <div class="sw"><div class="cap">棚は A〜H の8つ。切り替えて見ます（横にスワイプでも）</div><div class="seg" id="sw"></div></div>
   <div class="pager" id="pager"></div>
-  <div class="pg" id="pg"></div>
   <div class="tleg"><span><i class="b1"></i>1番</span><span><i class="b2"></i>2番</span><span><i class="b3"></i>3番</span><span><i class="b4"></i>4番</span></div>
   <div class="loading" id="tanaLoad" hidden>読み込み中…</div>
   <div class="spacer"></div>
@@ -191,7 +195,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   var queue = (lsGet(LS.q) || []).filter(function (o) { return o && o.action && o.p; });
   var pumping = null, nextAt = 0, retryT = null, wseq = 0;
   function saveQ() { lsPut(LS.q, queue); }
-  function who() { return lsGet(LS.who) || ''; }
+  var WHO = ['ベルク様', '栄ガーデン'];   // 入れた人の2択（GAS の BELC_WHO と同じ）。最初はベルク様
+  function who() { var w = lsGet(LS.who); return WHO.indexOf(w) >= 0 ? w : WHO[0]; }
 
   // ---------------------------------------------------------------- 届いた状態に、送り終えていない操作を重ねる
   function base() { return st.data || { faces: {}, rows: [], months: {}, confirms: {}, today: today }; }
@@ -272,7 +277,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     return '<div class="f b' + x.banme + sel + '"' + attr + '>' + pd + '<b>' + x.banme + '番</b><s>' + parts(x.date)[2] + '日</s><s>' + x.count + '個</s></div>';
   }
   function shelfHtml(s, faces, pm) {
-    var h = 76, half = s === 'A';
+    var h = 68, half = s === 'A';   // 上の切り替えを足した分だけ低く（iPhone 13 で入口側の段が下のボタンに隠れないように）
     var html = '<div class="shelf' + (half ? ' half' : '') + '"><div class="sn">' + s + '</div><div class="sides">' + (half ? '' : '<div class="sl">左</div>') + '<div class="sl">右</div></div>';
     for (var k = DEPTH; k >= 1; k--) {   // 奥が上・入口側（1）が下
       html += '<div class="pair">' + (half ? '' : faceHtml(s + '-左' + k, faces[s + '-左' + k], h, pm)) + faceHtml(s + '-右' + k, faces[s + '-右' + k], h, pm) + '</div>';
@@ -286,25 +291,24 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
       return '<div class="view"><div class="map">' + v.map(function (s) { return shelfHtml(s, d.faces, pm); }).join('') + '</div><div class="door">▲ 入口</div></div>';
     }).join('');
     pager.scrollLeft = st.view * pager.clientWidth;
-    drawPg();
+    drawSw();
     $('tanaLoad').hidden = !(st.busy && !st.data);
   }
   function span(v) { return v[0] + '〜' + v[v.length - 1]; }
-  function drawPg() {
-    var vs = views(), dots = '';
-    for (var i = 0; i < vs.length; i++) dots += i === st.view ? '<b>●</b>' : '●';
-    $('pg').innerHTML = (st.view > 0 ? '<button type="button" class="l" data-go="-1">‹ ' + span(vs[st.view - 1]) + '</button>' : '<span style="min-width:72px"></span>') +
-      '<span class="dots">' + dots + '</span>' +
-      (st.view < vs.length - 1 ? '<button type="button" class="r" data-go="1">' + span(vs[st.view + 1]) + ' ›</button>' : '<span style="min-width:72px"></span>');
+  /** 棚の上の切り替え「A〜D｜E〜H」。今見ている方を緑で塗る */
+  function drawSw() {
+    $('sw').innerHTML = views().map(function (v, i) {
+      return '<button type="button" data-go="' + i + '"' + (i === st.view ? ' class="on"' : '') + '>' + span(v) + '<small>' + (v[0] === 'A' ? '3棚半' : v.length + '棚') + '</small></button>';
+    }).join('');
   }
   function goView(i) {
     if (i < 0 || i >= views().length) return;
-    st.view = i; $('pager').scrollTo({ left: i * $('pager').clientWidth, behavior: 'smooth' }); drawPg();
+    st.view = i; $('pager').scrollTo({ left: i * $('pager').clientWidth, behavior: 'smooth' }); drawSw();
   }
-  $('pg').onclick = function (e) { var b = e.target.closest('button[data-go]'); if (b) goView(st.view + Number(b.dataset.go)); };
+  $('sw').onclick = function (e) { var b = e.target.closest('button[data-go]'); if (b) goView(Number(b.dataset.go)); };
   $('pager').addEventListener('scroll', function () {
     var p = $('pager'), i = Math.round(p.scrollLeft / (p.clientWidth || 1));
-    if (i !== st.view) { st.view = i; drawPg(); }
+    if (i !== st.view) { st.view = i; drawSw(); }
   }, { passive: true });
 
   // 面のタップ＝その面を記録、長押し＝複数選ぶ。押したかどうかは指を離したときに、押し始めた面で決める（袋出し管理と同じ）
@@ -389,8 +393,11 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     o.q('[data-el="x"]').onclick = function () { o.close(); };
     return o;
   }
-  function whoHtml() { return '<h3>入れた人</h3><div class="who"><input type="text" data-el="who" maxlength="20" autocomplete="off" value="' + esc(who()) + '"></div>'; }
-  function readWho(sh) { return String(sh.q('[data-el="who"]').value || '').replace(/\s+/g, ' ').trim(); }
+  function whoHtml(label) {
+    var w = who();
+    return '<h3>' + (label || '入れた人') + '</h3><div class="who"><select data-el="who">' + WHO.map(function (x) { return '<option' + (x === w ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
+  }
+  function readWho(sh) { var w = sh.q('[data-el="who"]').value; return WHO.indexOf(w) >= 0 ? w : ''; }
 
   /** 記録（番手・置いた日・個数・入れた人）。置いてある面は前の分を捨てたことにして上書き */
   function openRecord(faces) {
@@ -441,7 +448,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     };
     sh.q('[data-el="cnt"]').addEventListener('input', draw);
     sh.q('[data-el="cnt"]').addEventListener('focus', function () { try { this.select(); } catch (er) { /* 無視 */ } });
-    sh.q('[data-el="who"]').addEventListener('input', draw);
+    sh.q('[data-el="who"]').addEventListener('change', draw);
     sh.q('[data-el="save"]').onclick = function () {
       var s = split(), w = readWho(sh); if (s.bad || !rec.banme || !w) return;
       lsPut(LS.who, w);
@@ -498,11 +505,11 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     var x = view().rows.filter(function (y) { return y.id === r.dataset.id; })[0];
     if (x) openRow(x);
   };
-  /** 名前を書いて押す（確認・取り消し）。入れた人の欄と同じ記憶 */
+  /** 名前を選んで押す（確認・取り消し）。入れた人の欄と同じ記憶 */
   function askWho(label, done, html) {
-    var sh = sheet(label, (html || '') + whoHtml() + '<div class="err" data-el="err"></div><button type="button" class="btn" data-el="go" style="margin-top:14px">' + esc(label) + '</button>');
+    var sh = sheet(label, (html || '') + whoHtml(label === 'この週を確認した' ? '確認した人' : '入れた人') + '<div class="err" data-el="err"></div><button type="button" class="btn" data-el="go" style="margin-top:14px">' + esc(label) + '</button>');
     function draw() { sh.q('[data-el="go"]').disabled = !readWho(sh); }
-    sh.q('[data-el="who"]').addEventListener('input', draw);
+    sh.q('[data-el="who"]').addEventListener('change', draw);
     sh.q('[data-el="go"]').onclick = function () { var w = readWho(sh); if (!w) return; lsPut(LS.who, w); sh.close(); done(w); };
     draw();
     return sh;
