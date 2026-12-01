@@ -17,8 +17,7 @@
   - 予測の行には「最終計算 HH:MM（N分前）」を出す（yosoku.precomputed を裏で1回読む。30分を超えていたら裏で計算し直す）
   - 冷蔵庫の行には基準割れ・未入力の店舗数（reizouko.status。10分キャッシュ）
   - 外のアプリ（袋詰め・栽培シフト・卸販売・サマリー）は data-demo-exit で ?demo=1 を付けない（デモを知らない画面のため）
-  - ベルクの棚（../belc.html）は代表のときだけ出す（指示 20261201-1450。杉さん 14:43「統合アプリから私だけ」）。
-    小林さん・ベルクは URL を直接開く（ログインなし）。隠すだけで鍵ではない
+  - ベルクの棚は一覧に出さない（指示 20261201-1635。入口はホームの「中の作業」に1つ。1450 で足した代表だけのリンクは外した）
 -->
 <style>
 .menu{display:flex;flex-direction:column;gap:10px}
@@ -74,10 +73,6 @@
       <span class="ic">🧊</span>
       <span class="tx"><span class="nm">冷蔵庫の在庫</span><span class="sub" id="subReizouko">ヤオコー各店のストックと基準</span></span><span class="go"></span>
     </a>
-    <a class="mi" href="../belc.html" data-demo-exit="1" data-k="belc" id="belcLink" hidden>
-      <span class="ic">🏷️</span>
-      <span class="tx"><span class="nm">ベルクの棚</span><span class="sub">森林公園 右の部屋の面ごとの番手・個数／月の置いた数</span></span><span class="go"></span>
-    </a>
   </nav>
 
   <div class="sec-lbl">ほかのアプリ</div>
@@ -116,7 +111,6 @@
 
   function start(session) {
     $('who').textContent = session && session.name ? session.name : '';
-    $('belcLink').hidden = !(session && session.role === '代表');   // ベルクの棚は代表だけ
 
     // 予測：事前計算の鮮度を1行で。古ければ裏で計算し直して差し替える（予測を開いたときに待たないように）
     var sub = $('subYosoku');

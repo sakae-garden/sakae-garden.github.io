@@ -6,16 +6,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
-<meta name="sg-build" content="belc-20261201-2">
+<meta name="sg-build" content="belc-20261201-3">
 <title>ベルクの棚 | 栄ガーデン</title>
 <!--
   ベルクの棚（指示 20261201-1315。杉さん承認 2026-12-01 13:09）。森林公園の右の部屋（ベルク）の面に、何番の菌床を何個・いつ・誰が置いたか。
-  - 使う人：ベルクの山内さん・小林さん、森林公園に出勤する従業員。ホームには載せない（URL 直で開く）
+  - 使う人：ベルクの山内さん・小林さん、森林公園に出勤する従業員。栄ガーデンの人はホームの「中の作業」から、ベルクの方は URL 直で開く
+  - ホームへ戻る（指示 20261201-1635。杉さん 15:48「ベルクさんにだけホーム画面にアクセスできないような制約」）：そのスマホでポータルか
+    統合アプリ・作業記録を開いたことがある（下の HOME_MARKS のどれかが localStorage にある）ときだけ、ヘッダーの左に「← ホーム」（/#naka）。
+    この画面は印を書かない。隠すだけで鍵ではない
   - ログインなし（ベルクの方は従業員マスタにいない）。入れた人はプルダウンで「ベルク様」「栄ガーデン」の2択（最初はベルク様）。スマホが前に選んだ方を覚える（sg.belc.who）
   - 棚 A〜H・左／右・奥 1〜5（入口側が1）。A は壁際で右の面だけ（半分の幅＝7棚半・75面）。1面 42個。4棚ずつ（A〜D／E〜H）
   - 本番 直し1（指示 20261201-1450。杉さん 14:43「今だと4棚しかないですよね」）：棚の上に大きな切り替え「A〜D｜E〜H」（押しても横スワイプでも）。
     8棚を1画面に収める形は、幅 390px で1面が約19px になり「42個」「12日」（11px で約24px）が入らないので採らなかった
-  - 本番は tougou/belc.html（統合アプリの管理から代表だけリンク）。tougou/next/belc.html は同じ内容
+  - 本番は tougou/belc.html（入口はホームの「中の作業」。管理の一覧のリンクは 20261201-1635 で外した）。tougou/next/belc.html は同じ内容
   - 面をタップ＝その面を記録。長押し＝複数選ぶ（続けてタップで足す・外す）→ 下の「〇面を記録する」
   - 置いてある面に記録すると、前の分を「空にした」にしてから置く（GAS belc.set）。履歴の行から取り消せる（belc.undo。行は残る）
   - 履歴：月ごとの置いた数（番手別。請求の根拠。12/1 から）と、直近2か月の記録を週（月〜日）ごとに。週ごとに「確認した」（belc.confirm）
@@ -30,6 +33,9 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .top{display:flex;justify-content:space-between;align-items:center;background:#2f5d3a;color:#fff;padding:calc(env(safe-area-inset-top) + 9px) 12px 9px 16px;font-size:18px;font-weight:700}
 .rl{width:36px;height:36px;border-radius:9px;background:rgba(0,0,0,.2);color:#fff;font-size:20px;line-height:36px}
 .rl.busy{opacity:.45}
+.tl{display:flex;align-items:center;gap:10px;min-width:0}
+.hm{flex:0 0 auto;color:#fff;text-decoration:none;font-size:14px;font-weight:700;background:rgba(0,0,0,.2);border-radius:9px;padding:7px 10px;line-height:1.2}
+.hm[hidden]{display:none}
 .tabs{display:flex;background:#fff;border-bottom:1px solid #ddd}
 .tabs button{flex:1;text-align:center;padding:10px 0;font-size:15px;color:#777;border-bottom:3px solid transparent}
 .tabs .on{color:#2f5d3a;font-weight:700;border-bottom-color:#2f5d3a}
@@ -135,7 +141,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 </style>
 </head>
 <body>
-<div class="top"><span>ベルクの棚</span><button type="button" class="rl" id="reload" aria-label="読み直す">↻</button></div>
+<div class="top"><span class="tl"><a class="hm" id="homeLink" href="/#naka" hidden>← ホーム</a><span>ベルクの棚</span></span><button type="button" class="rl" id="reload" aria-label="読み直す">↻</button></div>
 <div class="tabs" id="tabs"><button type="button" data-tab="tana">棚</button><button type="button" data-tab="hist">履歴</button></div>
 
 <div class="panel" id="p_tana" hidden>
@@ -172,6 +178,9 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   function $(id) { return document.getElementById(id); }
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function lsPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 覚えられないだけ */ } }
+  // 栄ガーデンのスマホの印：ポータルが書く sg-staff-device と、統合アプリ（sg.*）・作業記録（sagyou.person）・旧統合アプリ（tougou.session）の覚えた人・ログイン
+  var HOME_MARKS = ['sg-staff-device', 'sg.person', 'sg.device', 'sg.session.work', 'sg.session.kanri', 'sagyou.person', 'tougou.session'];
+  try { $('homeLink').hidden = !HOME_MARKS.some(function (k) { return localStorage.getItem(k) !== null; }); } catch (e) { /* 出さないまま */ }
   function esc(s) { return C.esc(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function parts(ymd) { return String(ymd).split('-').map(Number); }
