@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="manifest" href="manifest.json">
-<meta name="sg-build" content="portal-3pages-20261125-kari">
+<meta name="sg-build" content="portal-3pages-20261201-belc">
 <title>栄ガーデン</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;600&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -98,6 +98,7 @@ const PAGES = [
     { icon:'ti-layout-grid', name:'袋出し管理', url:'https://sakae-garden.github.io/tougou/next/fukuro.html', color:'orange' },
     // 刈り取り記録（2026-11-25。1日分の刈り取りの重さを翌朝まとめて入れる）
     { icon:'ti-scissors',    name:'刈り取り記録', url:'https://sakae-garden.github.io/tougou/next/kari.html', color:'green' },
+    { icon:'ti-building-warehouse', name:'ベルクの棚', url:'https://sakae-garden.github.io/tougou/belc.html', color:'teal' },   // 2026-12-01 指示 1635
   ]},
   { id:'house', label:'その他', apps:[
     // 袋出し記録・栽培シフトは別リポジトリの Project Pages のため絶対URL
@@ -110,6 +111,7 @@ const PAGES = [
 ];
 // 資金繰り・出荷情報・袋詰め指示／確認はランチャー非掲載（URL直アクセスのみ。従来どおり）。
 
+try { localStorage.setItem('sg-staff-device', '1'); } catch(e){}   // 栄ガーデンのスマホの印（ベルクの棚の「← ホーム」を出す。2026-12-01）
 const seg = document.getElementById('seg'), pages = document.getElementById('pages'), dots = document.getElementById('dots');
 PAGES.forEach((pg, idx) => {
   const b = document.createElement('button'); b.type='button'; b.textContent = pg.label;
