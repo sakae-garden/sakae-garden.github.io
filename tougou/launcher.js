@@ -63,7 +63,7 @@
       apps: [
         { id: 'oroshi',   name: '卸販売',       icon: 'ti-building-store', color: 'orange', url: '/oroshi.html',                      roles: MGR },
         { id: 'shift',    name: '袋詰めシフト', icon: 'ti-calendar-user',  color: 'teal',   url: '/eigarden-shift-app/',              roles: MGR },
-        { id: 'saibai',   name: '栽培シフト',   icon: 'ti-calendar',       color: 'green',  url: '/eigarden-shift-app/saibai.html',   roles: MGR },
+        { id: 'saibai',   name: '栽培シフト',   icon: 'ti-calendar',       color: 'green',  url: '/saibai/',   roles: MGR },
         { id: 'keiei',    name: '経営',         icon: 'ti-report-money',   color: 'blue',   url: null,                                roles: REP },
         { id: 'settei',   name: '設定',         icon: 'ti-settings',       color: 'gray',   url: null,                                roles: REP }
       ]

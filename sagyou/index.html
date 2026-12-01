@@ -146,7 +146,7 @@ body.form-yday .page#p1{background:#fff4e5}
   </section>
   <section class="page" id="p2" aria-label="シフト">
     <iframe class="shift-frame" id="shiftFrame" title="栽培シフト"></iframe>
-    <a class="shift-open" id="shiftOpen" href="/eigarden-shift-app/saibai.html" target="_blank" rel="noopener">見づらいときは別の画面で開く ↗</a>
+    <a class="shift-open" id="shiftOpen" href="/saibai/" target="_blank" rel="noopener">見づらいときは別の画面で開く ↗</a>
   </section>
 </div>
 
@@ -164,7 +164,7 @@ body.form-yday .page#p1{background:#fff4e5}
   var $ = function (id) { return document.getElementById(id); };
   var LS_PERSON = 'sagyou.person';       // { id, surname }
   var LS_EMPS = 'sagyou.employees';      // [{ id, surname }]
-  var SHIFT_URL = '/eigarden-shift-app/saibai.html';   // 栽培シフト
+  var SHIFT_URL = '/saibai/';   // 栽培シフト
   // デモ（?demo=1）の試し入力は端末の控え（送信待ち・再送の ID・一覧）を本番と分ける。
   // 同じキーだと、デモで送れなかった入力が本番の画面で「再送する」に出て、本番に送られうるため（指示 20261009-163000）
   var CACHE_KEY = C.DEMO ? 'sagyou.demo.cache' : 'sagyou.cache';

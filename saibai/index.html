@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>栄ガーデン 栽培シフト</title>
+<meta name="theme-color" content="#3F5B4A">
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<script src="saibai-config.js"></script>
+<style>
+  body { background: #FAFAF9; font-family: "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",YuGothic,"Meiryo",system-ui,sans-serif; }
+  /* 月表示：スマホ（幅390px）で6週の月も1画面に収まるように詰める。1マス幅は約53px＝名字2文字の札が2つ並ぶ */
+  .cal-cell { padding: 1px 1px 2px; min-height: 64px; }
+  .cal-day { font-size: 13px; width: 20px; height: 20px; }
+  .cal-names { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 1px; flex: 1 1 auto; align-content: flex-start; }
+  .cal-chip { font-size: 11px; line-height: 14px; font-weight: 700; border-radius: 3px; padding: 0 1px; letter-spacing: -0.3px; white-space: nowrap; }
+  .cal-count { font-size: 9px; line-height: 10px; color: #a8a29e; text-align: right; width: 100%; margin-top: 1px; }
+  @media (min-width: 640px) {
+    .cal-cell { padding: 6px; min-height: 104px; }
+    .cal-day { font-size: 16px; width: 28px; height: 28px; }
+    .cal-names { gap: 3px; margin-top: 4px; }
+    .cal-chip { font-size: 13px; line-height: 18px; padding: 0 5px; letter-spacing: 0; }
+    .cal-count { font-size: 11px; line-height: 14px; margin-top: 4px; }
+  }
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    html, body { background: white !important; }
+    .print-page { width: 100% !important; page-break-after: always; break-after: page; }
+    .print-page:last-child { page-break-after: auto; break-after: auto; }
+    .print-page .pcal { width: 100% !important; min-width: 0 !important; }
+    .print-page .pcell { min-height: 165px !important; font-size: 20px !important; }
+    .print-page .pday { font-size: 22px !important; }
+    .print-page .phead { font-size: 16px !important; }
+    .print-page .ptitle { font-size: 24px !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root">読み込み中…</div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback } = React;
+const DAYS = ['月','火','水','木','金','土','日'];
+const ACCENT = '#3F5B4A';
+const PALETTE = [
+  { bg:'#ffe4e6', fg:'#be123c' },
+  { bg:'#fef3c7', fg:'#b45309' },
+  { bg:'#d1fae5', fg:'#047857' },
+  { bg:'#e0f2fe', fg:'#0369a1' },
+  { bg:'#ede9fe', fg:'#6d28d9' },
+  { bg:'#ffedd5', fg:'#c2410c' },
+  { bg:'#ccfbf1', fg:'#0f766e' },
+  { bg:'#fce7f3', fg:'#be185d' },
+  { bg:'#ecfccb', fg:'#4d7c0f' },
+  { bg:'#e0e7ff', fg:'#4338ca' },
+];
+function colorOf(name, master){ const i = (master||[]).findIndex(e => e.name===name); return PALETTE[(i<0?0:i) % PALETTE.length]; }
+const KEY_M = 'saibai-shift-master';
+const KEY_E = 'saibai-shift-exceptions';
+const SEED = [
+  { id:'C01', name:'八島', kana:'ヤシマ',   days:[0,1,2,4,5,6], biweekly:null, note:'木休み' },
+  { id:'C02', name:'青柳', kana:'アオヤギ', days:[0,1,2,3,4,5], biweekly:{day:0, anchor:'2026-08-03'}, note:'日休み＋隔週で月休み' },
+  { id:'C03', name:'新井', kana:'アライ',   days:[0,1,2,3,4,6], biweekly:{day:4, anchor:'2026-08-07'}, note:'土休み＋隔週で金休み' },
+  { id:'C04', name:'佐藤', kana:'サトウ',   days:[0,3,4,5,6],   biweekly:null, note:'火水休み' },
+];
+const uid = () => 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const loadJSON = (k, fb) => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : fb; } catch { return fb; } };
+const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const GAS = (typeof window !== 'undefined' && window.__SAIBAI_GAS_URL__) ? window.__SAIBAI_GAS_URL__ : '';
+function jsonpLoad(timeoutMs){
+  return new Promise((resolve, reject) => {
+    if(!GAS){ reject(new Error('no-url')); return; }
+    const cb = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*1000);
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, timeoutMs||8000);
+    function cleanup(){ clearTimeout(timer); try{ delete window[cb]; }catch(e){} if(s.parentNode) s.parentNode.removeChild(s); }
+    window[cb] = (data) => { cleanup(); resolve(data); };
+    s.onerror = () => { cleanup(); reject(new Error('script-error')); };
+    s.src = GAS + (GAS.indexOf('?')>=0?'&':'?') + 'action=load&app=saibai&callback=' + cb + '&_=' + Date.now();
+    document.body.appendChild(s);
+  });
+}
+function gasSave(obj){ if(!GAS) return; try { fetch(GAS, { method:'POST', mode:'no-cors', body: JSON.stringify(Object.assign({app:'saibai'}, obj)) }); } catch(e){ console.warn('save failed', e); } }
+function buildWeeks(year, month){
+  const first = new Date(year, month-1, 1);
+  const firstDow = (first.getDay()+6) % 7;
+  const dim = new Date(year, month, 0).getDate();
+  const weeks=[]; let wk=[0,0,0,0,0,0,0], col=firstDow;
+  for(let d=1; d<=dim; d++){ wk[col]=d; if(col===6){ weeks.push(wk); wk=[0,0,0,0,0,0,0]; col=0; } else col++; }
+  if(wk.some(x=>x>0)) weeks.push(wk);
+  return weeks;
+}
+// 隔週休み判定：基準日(anchor)と同じ曜日で、週差が偶数なら休み
+function mondayOf(y, m, d){
+  const dt = new Date(Date.UTC(y, m-1, d));
+  const dow = (dt.getUTCDay()+6)%7;
+  return dt.getTime() - dow*86400000;
+}
+function isBiweeklyOff(bw, wd, year, month, day){
+  if(!bw || bw.day !== wd) return false;
+  if(!bw.anchor){
+    if(typeof bw.parity === 'number'){
+      const wi = Math.round((mondayOf(year,month,day) - Date.UTC(2026,5,22))/(7*86400000));
+      return (((wi%2)+2)%2) === bw.parity;
+    }
+    return false;
+  }
+  const p = String(bw.anchor).split('-');
+  const ay = parseInt(p[0],10), am = parseInt(p[1],10), ad = parseInt(p[2],10);
+  if(!ay || !am || !ad) return false;
+  const diffWeeks = Math.round((mondayOf(year,month,day) - mondayOf(ay,am,ad))/(7*86400000));
+  return (((diffWeeks%2)+2)%2) === 0;
+}
+function membersForDay(wd, day, year, month, master, exceptions){
+  let list = master.filter(e => {
+    if(!e.days.includes(wd)) return false;
+    if(isBiweeklyOff(e.biweekly, wd, year, month, day)) return false;
+    return true;
+  }).map(e => ({...e}));
+  exceptions.filter(x => x.year===year && x.month===month && x.day===day).forEach(x => {
+    if(x.type==='休み'){ list = list.filter(e => e.name!==x.name); return; }
+    if(x.type==='追加出勤'){ const emp = master.find(e=>e.name===x.name); if(emp && !list.some(e=>e.name===x.name)) list.push({...emp}); }
+  });
+  return list.sort((a,b)=> master.findIndex(m=>m.name===a.name) - master.findIndex(m=>m.name===b.name));
+}
+const Svg = ({size=15, children}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
+const IconCal = (p) => <Svg {...p}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></Svg>;
+const IconUsers = (p) => <Svg {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></Svg>;
+const IconPrinter = (p) => <Svg {...p}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></Svg>;
+const IconLeft = (p) => <Svg {...p}><polyline points="15 18 9 12 15 6"/></Svg>;
+const IconRight = (p) => <Svg {...p}><polyline points="9 18 15 12 9 6"/></Svg>;
+const IconPlus = (p) => <Svg {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></Svg>;
+const IconX = (p) => <Svg {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></Svg>;
+const IconTrash = (p) => <Svg {...p}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></Svg>;
+const IconEdit = (p) => <Svg {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></Svg>;
+const IconCheck = (p) => <Svg {...p}><polyline points="20 6 9 17 4 12"/></Svg>;
+const IconRefresh = (p) => <Svg {...p}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></Svg>;
+function ShiftManager(){
+  const [master, setMaster] = useState(null);
+  const [exceptions, setExceptions] = useState([]);
+  const [view, setView] = useState('calendar');
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [month, setMonth] = useState(() => new Date().getMonth()+1);
+  const [editingDay, setEditingDay] = useState(null);
+  // 表示の選択は栽培シフトだけで覚える（袋詰めシフトの shift-view-mode は読み書きしない。2026-12-01 本番化）。月表示がスマホに収まるので既定はカレンダー
+  const [viewMode, setViewMode] = useState(() => {
+    try { const v = localStorage.getItem('saibai-view-mode'); if(v==='list'||v==='cal') return v; } catch {}
+    return 'cal';
+  });
+  const changeViewMode = (m) => { setViewMode(m); try { localStorage.setItem('saibai-view-mode', m); } catch {} };
+  // 読み込みの状態：loading／ok／error。GAS があるときは ok（この画面で GAS から読めた直後）のときだけ保存する
+  const [loadState, setLoadState] = useState(GAS ? 'loading' : 'ok');
+  const canSave = !GAS || loadState === 'ok';
+  const pull = useCallback(() => {
+    if(!GAS) return;
+    setLoadState('loading');
+    jsonpLoad(8000).then(data => {
+      if (data && Array.isArray(data.master)) {
+        setMaster(data.master); saveJSON(KEY_M, data.master);
+        const ex = Array.isArray(data.exceptions) ? data.exceptions : [];
+        setExceptions(ex); saveJSON(KEY_E, ex);
+        setLoadState('ok');
+      } else {
+        // 中身が取れなかった：見本や手元の控えで保存し直さない
+        console.warn('GAS load: no master', data);
+        setLoadState('error');
+      }
+    }).catch(err => { console.warn('GAS load failed', err); setLoadState('error'); });
+  }, []);
+  useEffect(() => {
+    let m = loadJSON(KEY_M, null);
+    if (!m && !GAS) { m = SEED; saveJSON(KEY_M, m); }
+    setMaster(m); setExceptions(loadJSON(KEY_E, []));
+    if (GAS) pull();
+  }, [pull]);
+  const blocked = () => { window.alert('読み込めていないので保存できません。もう一度開いてください（右上の ↻ でも読み直せます）'); };
+  const persistMaster = (next) => { if(!canSave){ blocked(); return; } setMaster(next); saveJSON(KEY_M, next); gasSave({ master: next, exceptions: exceptions }); };
+  const persistExceptions = (next) => { if(!canSave){ blocked(); return; } setExceptions(next); saveJSON(KEY_E, next); gasSave({ master: master, exceptions: next }); };
+  if(!master) {
+    if(loadState === 'error') return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-rose-700 font-bold">読み込めませんでした。もう一度開いてください</p>
+        <button onClick={pull} className="px-4 py-2 text-white text-sm rounded flex items-center gap-1.5" style={{backgroundColor:ACCENT}}><IconRefresh size={14}/>読み直す</button>
+      </div>
+    );
+    return <div className="min-h-screen flex items-center justify-center text-stone-500">{GAS ? '同期データを取得中…' : '読み込み中…'}</div>;
+  }
+  const weeks = buildWeeks(year, month);
+  const todayObj = new Date();
+  const monthlyCounts = (() => { const c = {}; master.forEach(e => c[e.name]=0); weeks.forEach(wk => wk.forEach((d,i) => { if(d===0) return; membersForDay(i, d, year, month, master, exceptions).forEach(m => { c[m.name]=(c[m.name]||0)+1; }); })); return c; })();
+  const changeMonth = delta => { let y=year, m=month+delta; if(m<1){m=12;y--;}else if(m>12){m=1;y++;} setYear(y); setMonth(m); setEditingDay(null); };
+  const statusText = GAS ? (loadState==='loading' ? '最新を取得中…（読み終わるまで保存できません）' : (loadState==='ok' ? '● 共有中（開くと最新を取得）' : '読み込めませんでした（保存できません）')) : 'このブラウザのみ保存';
+  return (
+    <div className="min-h-screen text-stone-900">
+      <header className="print:hidden border-b border-stone-200 bg-white">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-4 flex items-center justify-between gap-2">
+          <div className="min-w-0"><h1 className="text-base sm:text-xl font-semibold tracking-tight">栄ガーデン 栽培シフト</h1><p className="text-[11px] sm:text-xs mt-0.5 truncate" style={{color: loadState==='error' ? '#be123c' : (GAS && loadState==='ok') ? ACCENT : '#78716c'}}>中の作業班・{statusText}</p></div>
+          <div className="flex items-center gap-2">
+            <nav className="flex gap-1">
+              {[{key:'calendar', label:'カレンダー', Icon:IconCal},{key:'master', label:'メンバー', Icon:IconUsers},{key:'print', label:'印刷', Icon:IconPrinter}].map(({key,label,Icon}) => (
+                <button key={key} onClick={() => setView(key)} className={`px-2 sm:px-3 py-2 text-xs sm:text-sm rounded-md flex items-center gap-1.5 transition ${view===key?'text-white shadow-sm':'text-stone-600 hover:bg-stone-100'}`} style={view===key ? {backgroundColor:ACCENT} : {}}><Icon/> <span className="hidden sm:inline">{label}</span></button>
+              ))}
+            </nav>
+            {GAS && <><div className="w-px h-6 bg-stone-200"/><button onClick={pull} title="最新を取得" className="p-2 rounded-md text-stone-600 hover:bg-stone-100"><IconRefresh/></button></>}
+          </div>
+        </div>
+      </header>
+      {loadState==='error' && <div className="print:hidden bg-rose-50 border-b border-rose-200 text-rose-800 text-sm px-3 py-2 flex items-center justify-between gap-2">
+        <span className="font-bold">読み込めませんでした。もう一度開いてください<span className="block text-[11px] font-normal">表示は前に読んだ控えです。保存はできません</span></span>
+        <button onClick={pull} className="shrink-0 px-3 py-1.5 text-white text-xs rounded flex items-center gap-1" style={{backgroundColor:ACCENT}}><IconRefresh size={12}/>読み直す</button>
+      </div>}
+      {view==='calendar' && (
+        <main className="max-w-6xl mx-auto px-1 sm:px-6 py-2 sm:py-6">
+          <div className="flex items-center justify-between mb-2 sm:mb-4 gap-2 px-1 sm:px-0">
+            <div className="flex items-center gap-0.5"><button onClick={() => changeMonth(-1)} className="p-1.5 rounded-md hover:bg-stone-100"><IconLeft size={22}/></button><div className="text-xl sm:text-2xl font-bold tabular-nums px-1">{year}年 {month}月</div><button onClick={() => changeMonth(1)} className="p-1.5 rounded-md hover:bg-stone-100"><IconRight size={22}/></button></div>
+            <div className="flex items-center gap-1 bg-stone-100 rounded-lg p-1">
+              <button onClick={()=>changeViewMode('list')} className={`px-3 py-1.5 text-xs sm:text-sm rounded-md font-medium transition ${viewMode==='list'?'bg-white shadow-sm text-stone-800':'text-stone-500'}`}>リスト</button>
+              <button onClick={()=>changeViewMode('cal')} className={`px-3 py-1.5 text-xs sm:text-sm rounded-md font-medium transition ${viewMode==='cal'?'bg-white shadow-sm text-stone-800':'text-stone-500'}`}>カレンダー</button>
+            </div>
+          </div>
+          {viewMode==='list' && <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-sm">
+            {weeks.flat().filter(d=>d>0).map(day => {
+              const dt = new Date(year, month-1, day);
+              const di = (dt.getDay()+6)%7;
+              const mem = membersForDay(di, day, year, month, master, exceptions);
+              const isEditing = editingDay === day;
+              const hasException = exceptions.some(x => x.year===year && x.month===month && x.day===day);
+              const isToday = todayObj.getFullYear()===year && (todayObj.getMonth()+1)===month && todayObj.getDate()===day;
+              return (
+                <React.Fragment key={day}>
+                <button onClick={() => setEditingDay(isEditing ? null : day)} className={`w-full flex items-start gap-2.5 text-left px-3 py-2.5 border-b last:border-b-0 border-stone-200 ${isToday?'bg-emerald-50/60':(di>=5?'bg-stone-50/50':'')}`} style={isEditing ? {boxShadow:`inset 0 0 0 2px ${ACCENT}`} : {}}>
+                  <div className="shrink-0 w-[54px] flex items-baseline gap-1">
+                    <span className={`text-[17px] font-bold tabular-nums ${di===5?'text-sky-600':di===6?'text-rose-500':'text-stone-800'}`}>{day}</span>
+                    <span className={`text-[12px] ${di===5?'text-sky-600':di===6?'text-rose-500':'text-stone-500'}`}>{DAYS[di]}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 flex-1">
+                    {mem.length===0 ? <span className="text-[12px] text-stone-400">出勤なし</span> : mem.map((e,i) => { const c = colorOf(e.name, master); return (
+                      <span key={i} className="text-[13px] font-bold rounded px-2 py-0.5" style={{background:c.bg, color:c.fg}}>{e.name}</span>
+                    ); })}
+                  </div>
+                  {hasException && <span className="shrink-0 w-2 h-2 rounded-full mt-2" style={{backgroundColor:ACCENT}}/>}
+                </button>
+                {isEditing && <div className="border-b border-stone-200 bg-stone-50/70 px-2 py-2"><ExceptionEditor day={editingDay} year={year} month={month} master={master} exceptions={exceptions} onClose={()=>setEditingDay(null)} persist={persistExceptions} canSave={canSave}/></div>}
+                </React.Fragment>
+              );
+            })}
+          </div>}
+          {viewMode==='cal' && <div className="bg-white border border-stone-200 rounded-lg sm:rounded-xl overflow-hidden shadow-sm">
+            <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50">{DAYS.map((d,di) => (<div key={d} className={`py-1 text-xs sm:text-sm font-bold text-center ${di===5?'text-sky-600':di===6?'text-rose-500':'text-stone-600'}`}>{d}</div>))}</div>
+            {weeks.map((wk, wi) => (
+              <React.Fragment key={wi}>
+              <div className="grid grid-cols-7 border-b last:border-b-0 border-stone-200">
+                {wk.map((day, di) => {
+                  if(day===0) return <div key={di} className="cal-cell bg-stone-50/60 border-r last:border-r-0 border-stone-200"/>;
+                  const mem = membersForDay(di, day, year, month, master, exceptions);
+                  const isEditing = editingDay === day;
+                  const hasException = exceptions.some(x => x.year===year && x.month===month && x.day===day);
+                  const isToday = todayObj.getFullYear()===year && (todayObj.getMonth()+1)===month && todayObj.getDate()===day;
+                  return (
+                    <button key={di} data-day={day} onClick={() => setEditingDay(isEditing ? null : day)} className={`cal-cell min-w-0 flex flex-col text-left border-r last:border-r-0 border-stone-200 hover:bg-stone-50 transition ${di>=5?'bg-stone-50/40':''}`} style={isEditing ? {boxShadow:`inset 0 0 0 2px ${ACCENT}`, background:'#f0f5f2'} : {}}>
+                      <div className="flex items-center justify-between w-full">
+                        <span className={`cal-day font-bold inline-flex items-center justify-center rounded-full tabular-nums ${isToday ? 'text-white' : (di===5?'text-sky-600':di===6?'text-rose-500':'text-stone-700')}`} style={isToday ? {backgroundColor:ACCENT} : {}}>{day}</span>
+                        {hasException && <span className="w-1.5 h-1.5 rounded-full mr-0.5" style={{backgroundColor:ACCENT}}/>}
+                      </div>
+                      <div className="cal-names">{mem.map((e,i) => { const c = colorOf(e.name, master); return (
+                        <span key={i} className="cal-chip" style={{background:c.bg, color:c.fg}}>{e.name}</span>
+                      ); })}</div>
+                      <div className="cal-count tabular-nums">{mem.length>0 ? `${mem.length}名` : '0名'}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {editingDay && wk.indexOf(editingDay) >= 0 && <div className="border-b border-stone-200 bg-stone-50/70 px-1.5 py-2 sm:px-3 sm:py-3"><DayDetail day={editingDay} year={year} month={month} master={master} exceptions={exceptions} onClose={()=>setEditingDay(null)} persist={persistExceptions} canSave={canSave}/></div>}
+              </React.Fragment>
+            ))}
+          </div>}
+          <div className="mt-6 bg-white border border-stone-200 rounded-xl p-4 overflow-x-auto shadow-sm">
+            <h2 className="text-sm font-semibold mb-3 text-stone-700">個人別 月間出勤日数（{year}年{month}月）</h2>
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-stone-500 border-b border-stone-200"><th className="text-left py-2 font-medium">氏名</th><th className="text-left py-2 font-medium">休み・区分</th><th className="text-right py-2 font-medium">月間出勤</th></tr></thead>
+              <tbody>{master.map(e => (<tr key={e.id} className="border-b last:border-b-0 border-stone-100"><td className="py-2"><span className="inline-block w-3 h-3 rounded-full mr-2 align-middle" style={{backgroundColor:colorOf(e.name, master).fg}}/>{e.name}</td><td className="py-2 text-stone-500">{e.note}</td><td className="py-2 text-right tabular-nums font-medium">{monthlyCounts[e.name]||0}日</td></tr>))}</tbody>
+            </table>
+          </div>
+        </main>
+      )}
+      {view==='master' && <MasterView master={master} persist={persistMaster} canSave={canSave}/>}
+      {view==='print' && <PrintView year={year} month={month} weeks={weeks} master={master} exceptions={exceptions} changeMonth={changeMonth}/>}
+    </div>
+  );
+}
+// 月表示で日付を押したときに開く：その日の出勤者の一覧（名字・追加出勤の印・メモ）＋休みの人＋変更の操作
+function DayDetail({ day, year, month, master, exceptions, onClose, persist, canSave }){
+  const dt = new Date(year, month-1, day);
+  const di = (dt.getDay()+6)%7;
+  const mem = membersForDay(di, day, year, month, master, exceptions);
+  const dayEx = exceptions.filter(x => x.year===year && x.month===month && x.day===day);
+  const added = new Set(dayEx.filter(x => x.type==='追加出勤').map(x => x.name));
+  const off = master.filter(e => !mem.some(m => m.name===e.name)).map(e => {
+    const byEx = dayEx.some(x => x.type==='休み' && x.name===e.name);
+    const byBw = !byEx && e.days.includes(di) && isBiweeklyOff(e.biweekly, di, year, month, day);
+    return { e, label: byEx ? '休み（この日だけ）' : byBw ? '隔週の休み' : 'いつもの休み', marked: byEx };
+  });
+  return (
+    <div className="bg-white border-2 rounded-xl p-3 shadow-sm" style={{borderColor:ACCENT}}>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-base font-semibold">{month}月{day}日（{DAYS[di]}） 出勤 {mem.length}名</h3>
+        <button onClick={onClose} className="p-1 rounded hover:bg-stone-100"><IconX size={18}/></button>
+      </div>
+      <div className="space-y-1">
+        {mem.length===0 && <div className="text-sm text-stone-400">出勤なし</div>}
+        {mem.map(e => { const c = colorOf(e.name, master); return (
+          <div key={e.name} className="flex items-center gap-2 text-sm">
+            <span className="shrink-0 font-bold rounded px-2 py-0.5" style={{background:c.bg, color:c.fg}}>{e.name}</span>
+            {added.has(e.name) && <span className="shrink-0 text-[11px] font-bold text-emerald-800 bg-emerald-100 rounded px-1.5">追加出勤</span>}
+            <span className="text-[12px] text-stone-500 truncate">{e.note}</span>
+          </div>
+        ); })}
+      </div>
+      {off.length>0 && <div className="mt-2 pt-2 border-t border-stone-100 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-stone-400">
+        <span className="text-stone-500">休み：</span>
+        {off.map(({e,label,marked}) => <span key={e.name}><span className={marked ? 'font-bold text-rose-700 line-through' : 'line-through'}>{e.name}</span> <span className={marked ? 'text-rose-700' : ''}>{label}</span></span>)}
+      </div>}
+      <ExceptionEditor day={day} year={year} month={month} master={master} exceptions={exceptions} onClose={onClose} persist={persist} canSave={canSave} embedded/>
+    </div>
+  );
+}
+function ExceptionEditor({ day, year, month, master, exceptions, onClose, persist, canSave, embedded }){
+  const [name, setName] = useState(master[0]?.name || '');
+  const [type, setType] = useState('休み');
+  const dayExceptions = exceptions.filter(x => x.year===year && x.month===month && x.day===day);
+  const add = () => { if(!name || !canSave) return; persist([...exceptions, { id:uid(), year, month, day, name, type }]); };
+  const remove = (id) => { if(!canSave) return; persist(exceptions.filter(x => x.id !== id)); };
+  return (
+    <div className={embedded ? 'mt-3 pt-3 border-t border-stone-200' : 'mt-4 bg-white border-2 rounded-xl p-4 shadow-sm'} style={embedded ? {} : {borderColor:ACCENT}}>
+      <div className="flex items-center justify-between mb-3"><h3 className={`${embedded?'text-sm':'text-base'} font-semibold flex items-center gap-2`}><span className="w-3 h-3 rounded-full inline-block" style={{backgroundColor:colorOf(name, master).fg}}/>{embedded ? 'この日の変更（休み／追加出勤）' : `${year}年${month}月${day}日 の変更`}</h3>{!embedded && <button onClick={onClose} className="p-1 rounded hover:bg-stone-100"><IconX size={18}/></button>}</div>
+      {!canSave && <p className="text-[12px] font-bold text-rose-700 mb-2">読み込めていないので変更できません。もう一度開いてください</p>}
+      {dayExceptions.length>0 && (<div className="mb-3 space-y-1">{dayExceptions.map(x => (<div key={x.id} className="flex items-center justify-between text-xs px-2 py-1.5 rounded" style={{background:colorOf(x.name, master).bg, color:colorOf(x.name, master).fg}}><span><span className="font-bold">{x.name}</span> <span style={{opacity:0.8}}>[{x.type}]</span></span><button onClick={()=>remove(x.id)} disabled={!canSave} className="p-1 rounded hover:bg-black/10 disabled:opacity-30"><IconTrash size={12}/></button></div>))}</div>)}
+      <div className="flex flex-wrap gap-2 items-center text-sm">
+        <select value={name} onChange={e=>setName(e.target.value)} disabled={!canSave} className="px-2 py-1.5 border border-stone-300 rounded text-sm bg-white disabled:opacity-40">{master.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}</select>
+        <select value={type} onChange={e=>setType(e.target.value)} disabled={!canSave} className="px-2 py-1.5 border border-stone-300 rounded text-sm bg-white disabled:opacity-40"><option value="休み">休み</option><option value="追加出勤">追加出勤</option></select>
+        <button onClick={add} disabled={!canSave} className="px-3 py-1.5 text-white text-sm rounded flex items-center gap-1 disabled:opacity-40" style={{backgroundColor:canSave ? ACCENT : '#a8a29e'}}><IconPlus size={14}/>追加</button>
+      </div>
+      <p className="text-[11px] text-stone-500 mt-2">休み＝その日はこの人を外す／追加出勤＝普段休みの人をその日だけ出勤に。隔週の休みも自動で反映されます。</p>
+    </div>
+  );
+}
+function MasterView({ master, persist, canSave }){
+  const [editId, setEditId] = useState(null); const [form, setForm] = useState(null);
+  const startEdit = (e) => { setEditId(e.id); setForm({...e, biweekly: e.biweekly?{...e.biweekly}:null}); };
+  const save = () => { persist(master.map(e => e.id===editId ? form : e)); setEditId(null); setForm(null); };
+  const del = (id) => { if(!window.confirm('このメンバーを削除しますか？')) return; persist(master.filter(e => e.id !== id)); };
+  const add = () => { const ne = { id:uid(), name:'新規', kana:'', days:[0,1,2,3,4], biweekly:null, note:'' }; persist([...master, ne]); startEdit(ne); };
+  const toggleDay = (di) => setForm(f => ({...f, days: f.days.includes(di) ? f.days.filter(d=>d!==di) : [...f.days, di].sort((a,b)=>a-b)}));
+  const setBiweekly = (day) => setForm(f => ({...f, biweekly: day==='' ? null : { day: parseInt(day,10), anchor: (f.biweekly&&f.biweekly.anchor)?f.biweekly.anchor:'' }}));
+  const setAnchor = (v) => setForm(f => ({...f, biweekly: f.biweekly ? {...f.biweekly, anchor: v} : null}));
+  return (
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <div className="flex items-center justify-between mb-4"><h2 className="text-lg font-semibold">栽培メンバー</h2><button onClick={add} disabled={!canSave} className="px-3 py-2 text-white text-sm rounded flex items-center gap-1 disabled:opacity-40" style={{backgroundColor:canSave ? ACCENT : '#a8a29e'}}><IconPlus size={14}/>新規追加</button></div>
+      {!canSave && <p className="text-[12px] font-bold text-rose-700 mb-2">読み込めていないので変更できません。もう一度開いてください</p>}
+      <div className="space-y-2">
+        {master.map(e => editId===e.id ? (
+          <div key={e.id} className="bg-amber-50/50 border border-stone-200 rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2"><span className="text-xs text-stone-500 w-16">氏名</span><input value={form.name} onChange={ev=>setForm({...form, name:ev.target.value})} className="w-32 px-2 py-1 border border-stone-300 rounded"/></div>
+            <div className="flex items-start gap-2"><span className="text-xs text-stone-500 w-16 pt-1.5">出勤曜日</span><div className="flex gap-1 flex-wrap">{DAYS.map((d,di) => (<button key={di} onClick={()=>toggleDay(di)} className={`w-8 h-8 text-xs rounded ${form.days.includes(di)?'text-white':'bg-stone-100 text-stone-500 hover:bg-stone-200'}`} style={form.days.includes(di) ? {backgroundColor:ACCENT} : {}}>{d}</button>))}</div></div>
+            <div className="flex items-center gap-2 flex-wrap"><span className="text-xs text-stone-500 w-16">隔週休み</span>
+              <select value={form.biweekly?form.biweekly.day:''} onChange={ev=>setBiweekly(ev.target.value)} className="px-2 py-1 border border-stone-300 rounded text-sm bg-white"><option value="">なし</option>{DAYS.map((d,di)=><option key={di} value={di}>{d}曜</option>)}</select>
+              {form.biweekly && <><span className="text-xs text-stone-500">直近で休んだ（休む）日</span><input type="date" value={form.biweekly.anchor||''} onChange={ev=>setAnchor(ev.target.value)} className="px-2 py-1 border border-stone-300 rounded text-sm bg-white"/></>}
+            </div>
+            <div className="flex items-center gap-2"><span className="text-xs text-stone-500 w-16">メモ</span><input value={form.note} onChange={ev=>setForm({...form, note:ev.target.value})} className="flex-1 px-2 py-1 border border-stone-300 rounded text-sm"/></div>
+            <div className="flex gap-2 pt-1"><button onClick={save} disabled={!canSave} className="px-3 py-1.5 text-xs text-white rounded inline-flex items-center gap-1 disabled:opacity-40" style={{backgroundColor:canSave ? ACCENT : '#a8a29e'}}><IconCheck size={12}/>保存</button><button onClick={()=>{setEditId(null); setForm(null);}} className="px-3 py-1.5 text-xs bg-stone-100 rounded">キャンセル</button></div>
+          </div>
+        ) : (
+          <div key={e.id} className="bg-white border border-stone-200 rounded-xl p-3 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-3">
+              <span className="inline-block w-3.5 h-3.5 rounded-full" style={{backgroundColor:colorOf(e.name, master).fg}}/>
+              <div><div className="font-semibold">{e.name} <span className="text-xs text-stone-400 ml-1">{e.kana}</span></div><div className="text-xs text-stone-500">{e.note || (e.days.map(d=>DAYS[d]).join('')+' 出勤')}{e.biweekly?`／隔週で${DAYS[e.biweekly.day]}曜休み${e.biweekly.anchor?`（起点 ${e.biweekly.anchor}）`:'（起点未設定）'}`:''}</div></div>
+            </div>
+            <div className="flex gap-1"><button onClick={()=>startEdit(e)} disabled={!canSave} className="px-2 py-1 text-xs bg-stone-100 rounded hover:bg-stone-200 inline-flex items-center disabled:opacity-40"><IconEdit size={12}/></button><button onClick={()=>del(e.id)} disabled={!canSave} className="px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 rounded inline-flex items-center disabled:opacity-40"><IconTrash size={12}/></button></div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-stone-500 mt-3">※ 隔週休みは「直近で休んだ（休む）日」を起点に1週おきで自動計算されます。ズレたら、その日付を実際の休みの日に選び直せば全体が直ります。単発の変更はカレンダーの日付タップで。</p>
+    </main>
+  );
+}
+function PrintView({ year, month, weeks, master, exceptions, changeMonth }){
+  const n = weeks.length;
+  const firstCount = Math.ceil(n/2);
+  const front = weeks.slice(0, firstCount);
+  const back = weeks.slice(firstCount);
+  const rangeLabel = (rows) => { const ds = rows.flat().filter(d=>d>0); if(!ds.length) return ''; return Math.min(...ds)+'日〜'+Math.max(...ds)+'日'; };
+  return (<>
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 print:hidden">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="flex items-center gap-1"><button onClick={()=>changeMonth(-1)} className="p-2 rounded-md hover:bg-stone-100"><IconLeft size={22}/></button><div className="text-2xl font-bold tabular-nums px-2">{year}年 {month}月<span className="text-base font-semibold text-stone-500">（掲示用・2ページ）</span></div><button onClick={()=>changeMonth(1)} className="p-2 rounded-md hover:bg-stone-100"><IconRight size={22}/></button></div>
+        <button onClick={()=>window.print()} className="px-4 py-2 text-white text-sm rounded flex items-center gap-1.5" style={{backgroundColor:ACCENT}}><IconPrinter size={14}/>印刷する（A4横・2枚）</button>
+      </div>
+      <p className="text-xs text-stone-500 mb-3">前半・後半の2ページに分かれて印刷されます（出勤者の名前のみ・文字大きめ）。印刷ダイアログで「横向き」、倍率は「既定」を選んでください。</p>
+      <div className="space-y-6">
+        <div className="border border-stone-200 rounded-lg overflow-x-auto bg-white p-4"><PrintPage year={year} month={month} weekRows={front} master={master} exceptions={exceptions} label={'前半 '+rangeLabel(front)}/></div>
+        {back.length>0 && <div className="border border-stone-200 rounded-lg overflow-x-auto bg-white p-4"><PrintPage year={year} month={month} weekRows={back} master={master} exceptions={exceptions} label={'後半 '+rangeLabel(back)}/></div>}
+      </div>
+    </main>
+    <div className="hidden print:block">
+      <div className="print-page"><PrintPage year={year} month={month} weekRows={front} master={master} exceptions={exceptions} label={'前半 '+rangeLabel(front)}/></div>
+      {back.length>0 && <div className="print-page"><PrintPage year={year} month={month} weekRows={back} master={master} exceptions={exceptions} label={'後半 '+rangeLabel(back)}/></div>}
+    </div>
+  </>);
+}
+function PrintPage({ year, month, weekRows, master, exceptions, label }){
+  return (
+    <div className="bg-white">
+      <h1 className="ptitle text-center text-xl font-bold mb-1">栄ガーデン　栽培シフト　{year}年{month}月　<span className="text-stone-500">{label}</span></h1>
+      <p className="text-center text-xs text-stone-500 mb-3">出勤者</p>
+      <div className="pcal border border-stone-400 min-w-[640px] w-full">
+        <div className="grid grid-cols-7 border-b border-stone-400 bg-stone-100">{DAYS.map((d,di) => (<div key={d} className={`phead px-2 py-1 text-xs font-bold text-center border-r last:border-r-0 border-stone-400 ${di===5?'text-sky-700':di===6?'text-rose-700':'text-stone-700'}`}>{d}</div>))}</div>
+        {weekRows.map((wk, wi) => (
+          <div key={wi} className="grid grid-cols-7 border-b last:border-b-0 border-stone-400">
+            {wk.map((day, di) => {
+              if(day===0) return <div key={di} className="pcell bg-stone-50 min-h-[80px] border-r last:border-r-0 border-stone-400"/>;
+              const mem = membersForDay(di, day, year, month, master, exceptions);
+              return (<div key={di} className="pcell p-1.5 min-h-[80px] border-r last:border-r-0 border-stone-400 text-[11px]"><div className="pday font-bold text-stone-700 mb-1">{day}</div>{mem.map((e,i) => (<div key={i} className="leading-snug font-medium">{e.name}</div>))}</div>);
+            })}
+          </div>
+        ))}
+      </div>
+      <p className="text-center text-[10px] text-stone-500 mt-2">※ 変更がある場合は早めにご連絡ください。</p>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<ShiftManager/>);
+</script>
+</body>
+</html>
