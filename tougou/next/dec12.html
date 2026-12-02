@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261202-2">
+<meta name="sg-build" content="dec12-20261202-3">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -44,6 +44,15 @@ tr.after td:first-child{color:#c0392b}
 details.fut{margin-top:10px}
 details.fut summary{font-size:13px;font-weight:700;color:#1e7a48;cursor:pointer;padding:6px 2px}
 h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
+.tabs{display:flex;gap:6px;margin:0 0 12px}
+.tabs button{flex:1;appearance:none;border:1.5px solid #1e7a48;background:#fff;color:#1e7a48;border-radius:10px;padding:9px 0;font-family:inherit;font-size:14px;font-weight:700}
+.tabs button.on{background:#1e7a48;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{appearance:none;border:1px solid #e0dacd;background:#fff;border-radius:16px;padding:6px 11px;font-family:inherit;font-size:13px;font-weight:700;color:#3a3a3c}
+.chips button.on{background:#1c1c1e;border-color:#1c1c1e;color:#fff}
+#stT td,#stT th{font-size:12px;padding:5px 2px}
+#stT td:first-child,#stT th:first-child{position:sticky;left:0;background:#fff;white-space:nowrap}
+#stT tr.tot td{font-weight:900;border-top:1.5px solid #c9c2b2}
 #msg{font-size:12px;color:#c0392b;margin:4px 2px}
 </style>
 </head>
@@ -51,7 +60,17 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
 <a class="back" href="https://sakae-garden.github.io/">← ホーム</a>
 <h1>12月の見込みと実績</h1>
 <div class="sub">前日の分は翌朝（5〜6時ごろ）に確定します。今日の分は途中なので出しません。<br>赤い日付＝12/25〜31（ヤオコーに提出済みの期間）。行を押すと中身が出ます。</div>
+<div class="tabs" id="tabs"><button type="button" data-t="main" class="on">見込みと実績</button><button type="button" data-t="store">店ごとの納品</button></div>
 <div id="msg"></div>
+<div id="tabStore" hidden>
+  <div class="card">
+    <h2>店ごとの納品の見込み（ヤオコーに提出した数）</h2>
+    <div class="note" style="margin:0 0 8px">確定版25（12/25から258円・498円）。袋数。</div>
+    <div class="chips" id="chips"></div>
+    <div style="overflow-x:auto"><table id="stT"></table></div>
+  </div>
+</div>
+<div id="tabMain">
 
 <div class="card">
   <h2>収量（1番）</h2>
@@ -86,6 +105,7 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
   </details>
 </div>
 
+</div>
 <script src="js/common.js"></script>
 <script src="js/login.js"></script>
 <script>
@@ -252,6 +272,39 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
   });
 
   drawHarv(); loadHarv(); loadSales();
+})();
+</script>
+
+<script>
+// 店ごとの納品（12/25〜31、ヤオコーに提出した確定版25。2026-12-02 19:34 杉さん依頼）
+(function () {
+  var ST = [{"s":"13店の合計","it":[{"n":"99円（55g）","v":[355,365,670,860,890,1370,1190]},{"n":"258円（105g）","v":[620,900,1110,1450,1570,2590,2200]},{"n":"498円（185g）","v":[175,250,380,485,560,895,620]},{"n":"598円（275g）","v":[20,35,40,60,70,100,90]},{"n":"980円（510g）","v":[0,0,0,10,10,10,10]},{"n":"798円（原料 410〜420g）","v":[0,0,0,0,0,10,10]},{"n":"360円（C品・大袋）","v":[130,130,130,130,130,130,130]}]},{"s":"ワカバウォーク","it":[{"n":"99円（55g）","v":[40,40,70,90,90,150,80]},{"n":"258円（105g）","v":[100,150,150,200,200,300,150]},{"n":"498円（185g）","v":[10,30,30,50,50,100,50]},{"n":"598円（275g）","v":[0,5,5,5,5,10,5]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"上里","it":[{"n":"99円（55g）","v":[30,30,50,60,60,100,100]},{"n":"258円（105g）","v":[60,110,100,150,150,250,250]},{"n":"498円（185g）","v":[30,30,60,70,70,100,110]},{"n":"598円（275g）","v":[0,0,5,5,5,10,10]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]},{"n":"980円（510g）","v":[0,0,0,5,5,5,5]}]},{"s":"坂戸千代田","it":[{"n":"99円（55g）","v":[20,20,40,50,50,70,40]},{"n":"258円（105g）","v":[40,40,40,100,100,200,0]},{"n":"498円（185g）","v":[0,0,50,50,100,200,50]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]},{"n":"798円（原料 410〜420g）","v":[0,0,0,0,0,10,10]}]},{"s":"籠原","it":[{"n":"99円（55g）","v":[30,30,50,70,70,100,100]},{"n":"258円（105g）","v":[50,100,100,100,100,200,200]},{"n":"498円（185g）","v":[20,20,30,40,40,60,70]},{"n":"598円（275g）","v":[0,0,0,0,0,5,5]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"みどりが丘","it":[{"n":"99円（55g）","v":[20,20,40,50,50,70,80]},{"n":"258円（105g）","v":[40,100,90,100,100,200,200]},{"n":"498円（185g）","v":[20,40,30,40,40,70,70]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"長瀬","it":[{"n":"99円（55g）","v":[50,60,100,150,150,200,100]},{"n":"258円（105g）","v":[40,40,70,90,90,150,150]},{"n":"498円（185g）","v":[20,20,40,50,50,80,40]},{"n":"598円（275g）","v":[5,5,10,10,10,15,10]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"皆野","it":[{"n":"99円（55g）","v":[30,30,60,80,80,100,150]},{"n":"258円（105g）","v":[100,110,200,250,250,380,420]},{"n":"498円（185g）","v":[5,5,10,15,10,10,10]},{"n":"598円（275g）","v":[5,10,5,10,20,20,20]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"本庄中央","it":[{"n":"99円（55g）","v":[30,30,60,80,80,100,150]},{"n":"258円（105g）","v":[40,70,80,100,100,150,200]},{"n":"498円（185g）","v":[20,30,40,50,70,70,70]},{"n":"598円（275g）","v":[5,5,5,10,10,10,10]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"児玉バイパス","it":[{"n":"99円（55g）","v":[30,30,50,60,60,100,100]},{"n":"258円（105g）","v":[40,50,70,90,90,150,150]},{"n":"498円（185g）","v":[20,30,30,40,40,60,60]},{"n":"598円（275g）","v":[5,5,5,10,10,10,10]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]},{"n":"980円（510g）","v":[0,0,0,5,5,5,5]}]},{"s":"東松山新宿町","it":[{"n":"99円（55g）","v":[20,20,40,50,50,80,90]},{"n":"258円（105g）","v":[40,40,80,100,150,230,230]},{"n":"498円（185g）","v":[10,20,20,30,30,50,50]},{"n":"598円（275g）","v":[0,5,5,10,10,20,20]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"寄居","it":[{"n":"99円（55g）","v":[20,20,40,40,70,90,90]},{"n":"258円（105g）","v":[30,50,50,60,70,120,120]},{"n":"498円（185g）","v":[10,10,20,20,30,30,30]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"一本松南","it":[{"n":"99円（55g）","v":[20,20,40,40,40,150,80]},{"n":"258円（105g）","v":[20,20,40,60,90,140,70]},{"n":"498円（185g）","v":[5,5,10,10,10,15,10]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]},{"s":"坂戸泉","it":[{"n":"99円（55g）","v":[15,15,30,40,40,60,30]},{"n":"258円（105g）","v":[20,20,40,50,80,120,60]},{"n":"498円（185g）","v":[5,10,10,20,20,50,0]},{"n":"360円（C品・大袋）","v":[10,10,10,10,10,10,10]}]}];
+  var DAYS = ['12/25<br>金', '12/26<br>土', '12/27<br>日', '12/28<br>月', '12/29<br>火', '12/30<br>水', '12/31<br>木'];
+  var cur = 0;
+  function n(v) { return v ? v.toLocaleString('ja-JP') : '<span class="wait">–</span>'; }
+  function draw() {
+    document.getElementById('chips').innerHTML = ST.map(function (s, i) { return '<button type="button" data-i="' + i + '" class="' + (i === cur ? 'on' : '') + '">' + s.s + '</button>'; }).join('');
+    var s = ST[cur], tot = [0, 0, 0, 0, 0, 0, 0];
+    var rows = s.it.map(function (it) {
+      it.v.forEach(function (v, j) { tot[j] += v; });
+      var sum = it.v.reduce(function (a, b) { return a + b; }, 0);
+      var m = /^(\d+円)（(.*)）$/.exec(it.n); var lab = m ? m[1] + '<br><span class="sm">' + m[2].replace('C品・','') + '</span>' : it.n;
+      return '<tr><td>' + lab + '</td>' + it.v.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td><b>' + n(sum) + '</b></td></tr>';
+    }).join('');
+    var all = tot.reduce(function (a, b) { return a + b; }, 0);
+    document.getElementById('stT').innerHTML = '<thead><tr><th>商品</th>' + DAYS.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '<th>計</th></tr></thead><tbody>' + rows +
+      '<tr class="tot"><td>合計</td>' + tot.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td>' + n(all) + '</td></tr></tbody>';
+  }
+  document.getElementById('chips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; cur = +b.dataset.i; draw(); });
+  function show(t) {
+    document.getElementById('tabMain').hidden = t !== 'main';
+    document.getElementById('tabStore').hidden = t !== 'store';
+    [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.t === t); });
+    try { history.replaceState(null, '', t === 'store' ? '#store' : location.pathname); } catch (e) {}
+  }
+  document.getElementById('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) show(b.dataset.t); });
+  draw();
+  show(location.hash === '#store' ? 'store' : 'main');
 })();
 </script>
 </body>
