@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261202-1">
+<meta name="sg-build" content="dec12-20261202-2">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -41,6 +41,9 @@ tr.after td:first-child{color:#c0392b}
 .seg{display:flex;gap:6px;margin:6px 0 2px}
 .seg button{flex:1;appearance:none;border:1px solid #e0dacd;background:#fff;border-radius:8px;padding:6px 0;font-family:inherit;font-size:12.5px;font-weight:700;color:#6c6c70}
 .seg button.on{background:#1e7a48;border-color:#1e7a48;color:#fff}
+details.fut{margin-top:10px}
+details.fut summary{font-size:13px;font-weight:700;color:#1e7a48;cursor:pointer;padding:6px 2px}
+h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
 #msg{font-size:12px;color:#c0392b;margin:4px 2px}
 </style>
 </head>
@@ -58,7 +61,13 @@ tr.after td:first-child{color:#c0392b}
     <div><span>差</span><b id="hD">–</b></div>
   </div>
   <div class="note" id="hNote"></div>
-  <table><thead><tr><th>日付</th><th>見込み</th><th>実績</th><th>差</th><th>累計の差</th></tr></thead><tbody id="hT"></tbody></table>
+  <table><thead><tr><th>日付</th><th>見込み</th><th>1番</th><th>差</th><th>累計の差</th></tr></thead><tbody id="hT"></tbody></table>
+  <details class="fut"><summary>これからの見込み（今日〜12/31）</summary>
+    <table><thead><tr><th>日付</th><th>1番の見込み</th><th>見込みの累計</th><th>必要量</th></tr></thead><tbody id="hFut"></tbody></table>
+  </details>
+  <h3>2番以降（参考）</h3>
+  <div class="kpi" style="grid-template-columns:1fr 1fr"><div><span>2番以降（累計）</span><b id="h2A">–</b></div><div><span>1番＋2番以降（累計）</span><b id="h12A">–</b></div></div>
+  <table><thead><tr><th>日付</th><th>2番以降</th><th>累計</th><th>傷</th></tr></thead><tbody id="h2T"></tbody></table>
 </div>
 
 <div class="card">
@@ -72,6 +81,9 @@ tr.after td:first-child{color:#c0392b}
   <table><thead><tr><th>商品</th><th>見込み</th><th>実績</th><th>差</th><th>比</th></tr></thead><tbody id="pT"></tbody></table>
   <div class="note">点数の累計（昨日まで）。値段でくくっています（99円＝150円未満、198円＝178〜258円、398円＝280〜549円、598円以上＝550〜749円）。</div>
   <table><thead><tr><th>日付</th><th>見込み</th><th>実績</th><th>差</th><th>累計の差</th></tr></thead><tbody id="sT"></tbody></table>
+  <details class="fut"><summary>これからの見込み（今日〜12/31）</summary>
+    <table><thead><tr><th>日付</th><th>見込み</th><th>見込みの累計</th></tr></thead><tbody id="sFut"></tbody></table>
+  </details>
 </div>
 
 <script src="js/common.js"></script>
@@ -79,10 +91,10 @@ tr.after td:first-child{color:#c0392b}
 <script>
 (function () {
   'use strict';
-  var F = {"dates":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"],"harv":[100.8,155.4,139.3,128.3,52.5,294.6,355.2,96.2,250.2,145.2,40.2,40.2,236.2,326.9,95.9,95.9,200.9,39.9,95.9,235.9,354.9,165.9,95.9,144.9,39.9,95.9,235.9,39.9,39.9,0.0,0.0],"need":[86.3,95.1,87.3,88.9,146.1,141.2,90.3,88.7,93.4,87.4,85.8,146.9,143.9,87.6,88.1,95.9,88.7,84.4,144.1,146.8,99.9,97.9,96.0,86.8,132.6,180.5,244.8,320.9,351.8,559.7,455.4],"cnt":{"99":[320,465,320,315,385,400,320,330,450,325,310,410,365,345,315,460,325,325,385,375,320,340,445,350,355,365,670,860,890,1370,1190],"198":[470,460,480,480,610,590,490,470,460,460,470,630,590,460,490,470,490,440,590,630,480,460,470,460,620,900,1110,1450,1570,2590,2200],"398":[50,60,50,60,245,225,60,60,55,60,50,230,250,55,50,60,50,55,245,240,110,105,65,50,175,250,380,485,560,895,620],"598":[0,0,0,0,20,20,0,0,0,0,0,20,20,0,0,0,0,0,20,20,5,5,0,0,20,35,40,60,70,100,90],"360":[60,65,60,65,50,60,65,55,65,55,80,50,60,55,60,55,70,70,40,65,65,55,60,70,130,130,130,130,130,130,130],"980":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10,10,10],"798":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10]},"amt":[166240,184395,168220,173505,286365,279530,175980,169410,180920,166935,172450,286830,286015,166925,169705,182280,174295,166385,278805,292745,196890,189320,184585,170830,323515,435565,574670,744750,814510,1284440,1050570]};
+  var F = {"dates":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"],"harv":[100.8,155.4,139.3,128.3,52.5,294.6,355.2,96.2,250.2,145.2,40.2,40.2,236.2,326.9,95.9,95.9,200.9,39.9,95.9,235.9,354.9,165.9,95.9,144.9,39.9,95.9,235.9,39.9,39.9,0.0,0.0],"need":[86.3,95.1,87.3,88.9,146.1,141.2,90.3,88.7,93.4,87.4,85.8,146.9,143.9,87.6,88.1,95.9,88.7,84.4,144.1,146.8,99.9,97.9,96.0,86.8,132.6,180.5,244.8,320.9,351.8,559.7,455.4],"cnt":{"99":[320,465,320,315,385,400,320,330,450,325,310,410,365,345,315,460,325,325,385,375,320,340,445,350,355,365,670,860,890,1370,1190],"198":[470,460,480,480,610,590,490,470,460,460,470,630,590,460,490,470,490,440,590,630,480,460,470,460,620,900,1110,1450,1570,2590,2200],"398":[50,60,50,60,245,225,60,60,55,60,50,230,250,55,50,60,50,55,245,240,110,105,65,50,175,250,380,485,560,895,620],"598":[0,0,0,0,20,20,0,0,0,0,0,20,20,0,0,0,0,0,20,20,5,5,0,0,20,35,40,60,70,100,90],"360":[60,65,60,65,50,60,65,55,65,55,80,50,60,55,60,55,70,70,40,65,65,55,60,70,130,130,130,130,130,130,130],"980":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10,10,10],"798":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10]},"amt":[166240,184395,168220,173505,286365,279530,175980,169410,180920,166935,172450,286830,286015,166925,169705,182280,174295,166385,278805,292745,196890,189320,184585,170830,341015,460565,612670,793250,870510,1373940,1112570]};
   var GAS = 'https://script.google.com/macros/s/AKfycbxGqsjIbO9PDjUpf2EWRD8AkVvYc7V77OJrh7h_PZCqtuV4aUL7NYz83VsNc5lY6sXONw/exec';
   var KEYS = ['99', '198', '398', '598', '980', '798', '360'];
-  var NAME = { '99': '99円', '198': '198円（258円）', '398': '398円', '598': '598円以上', '980': '980円', '798': '798円', '360': '360円（傷）' };
+  var NAME = { '99': '99円', '198': '198円（258円）', '398': '398円（498円）', '598': '598円以上', '980': '980円', '798': '798円', '360': '360円（傷）' };
   var PRICE = { '99': 99, '198': 198, '398': 398, '598': 598, '980': 980, '798': 798, '360': 360 };
   var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   var M = window.DEC12_MOCK || null;   // 手元の試験だけが使う差し替え口
@@ -122,6 +134,18 @@ tr.after td:first-child{color:#c0392b}
       rows.push('<tr class="det" data-p="h' + d + '" hidden><td colspan="5">1番 ' + kg(a) + 'kg ／ 2番以降 ' + kg(r && r.s2) + 'kg ／ 傷 ' + kg(r && r.c) + 'kg ／ 必要量（ヤオコー＋ハーズ）' + kg(F.need[i]) + 'kg</td></tr>');
     });
     $('hT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
+    var c2 = 0, n2 = 0, r2 = [], c1all = 0;
+    upto.forEach(function (d) {
+      var r = harv[d], v = r && r.s2 != null ? r.s2 : null;
+      if (r && r.s1 != null) c1all += r.s1;
+      if (v != null) { c2 += v; n2++; }
+      r2.push('<tr><td>' + md(d) + '</td><td>' + (v == null ? '<span class="wait">未入力</span>' : kg(v)) + '</td><td>' + (v == null ? '' : kg(c2)) + '</td><td>' + kg(r && r.c) + '</td></tr>');
+    });
+    $('h2T').innerHTML = r2.join('') || '<tr><td colspan="4" class="wait">12/2から出ます</td></tr>';
+    $('h2A').textContent = n2 ? kg(c2) + ' kg' : '–';
+    $('h12A').textContent = n2 || n ? kg(c1all + c2) + ' kg' : '–';
+    var fut = F.dates.filter(function (d) { return d >= today; }), cumF = F.harv.slice(0, idx(fut[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
+    $('hFut').innerHTML = fut.map(function (d) { var i = idx(d); cumF += F.harv[i]; return '<tr class="' + (d >= '2026-12-25' ? 'after' : '') + '"><td>' + md(d) + '</td><td>' + kg(F.harv[i]) + '</td><td>' + kg(cumF) + '</td><td>' + kg(F.need[i]) + '</td></tr>'; }).join('');
     $('hF').textContent = kg(cf); $('hA').textContent = kg(ca); $('hD').innerHTML = n ? sg(ca - cf, kg) + '<span class="sm"> kg</span>' : '–';
     var mF = F.harv.reduce(function (s, v) { return s + v; }, 0);
     $('hNote').innerHTML = (err ? '<span class="minus">刈り取り記録を読めませんでした：' + err + '</span><br>' : '') +
@@ -191,13 +215,19 @@ tr.after td:first-child{color:#c0392b}
       rows.push('<tr class="det" data-p="s' + d + '" hidden><td colspan="5">' + (det || '–') + '</td></tr>');
     });
     $('sT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
+    var futS = F.dates.filter(function (d) { return d >= today; }), cumS = F.amt.slice(0, idx(futS[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
+    $('sFut').innerHTML = futS.map(function (d) {
+      var i = idx(d); cumS += F.amt[i];
+      var det = KEYS.filter(function (k) { return cntF(k, i); }).map(function (k) { return NAME[k] + ' ' + num(cntF(k, i)); }).join('・');
+      return '<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="f' + d + '"><td>' + md(d) + '</td><td>' + yen(F.amt[i]) + '</td><td>' + yen(cumS) + '</td></tr><tr class="det" data-p="f' + d + '" hidden><td colspan="3">' + det + '</td></tr>';
+    }).join('');
     $('pT').innerHTML = KEYS.filter(function (k) { return pf[k] || pa[k]; }).map(function (k) {
       return '<tr><td>' + NAME[k] + '</td><td>' + num(pf[k] || 0) + '</td><td>' + num(pa[k] || 0) + '</td><td>' + sg((pa[k] || 0) - (pf[k] || 0), num) + '</td><td>' + pct(pa[k] || 0, pf[k] || 0) + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="wait">–</td></tr>';
     $('sF').textContent = yen(cf); $('sA').textContent = yen(ca); $('sD').innerHTML = n ? sg(ca - cf, yen) : '–';
     var m24 = F.amt.slice(0, 24).reduce(function (s, v) { return s + v; }, 0), mAll = F.amt.reduce(function (s, v) { return s + v; }, 0);
     $('sNote').innerHTML = '販売数（エスマルシェ）×値段、手数料を引く前・税抜。販売数が取れた日だけで累計を比べています（' + n + '日分）。<br>' +
-      '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。売上の見込みの表の ¥10,142,580 とは店ごとの値段の分だけ少しずれます）。';
+      '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。12/25からは198円→258円・398円→498円）。';
   }
   function loadSales() {
     var list = upto.slice(), running = 0, MAX = 3;
