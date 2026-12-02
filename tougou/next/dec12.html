@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="sg-build" content="dec12-20261202-1">
+<title>12月の見込みと実績 | 栄ガーデン</title>
+<!--
+  12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
+  - 収量：見込み＝12月に刈る1番（月夜野の完熟 袋出し+5日×350g、自社培養 袋出し+5日×300g。11/22〜30の袋出し分を含む。運営チャットの「12月の収量と必要量」）
+          実績＝刈り取り記録（kari.list・寄居＋森林公園の合算）。1番で見込みと比べ、2番以降・傷は参考に出す
+  - ヤオコー売上：見込み＝12月の需要の見込み 確定版24（13店の合計の袋数×標準の値段。198円は12/25から258円）
+          実績＝日報の getDayData（エスマルシェの販売数_¥…）×値段。ヤオコーの店だけ。値段で商品をくくる
+  - 前日分は翌朝（5〜6時ごろ）に確定する。今日の分は途中なので出さない
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans JP',sans-serif;background:#f4f1ea;color:#1c1c1e;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px 40px;font-size:14px}
+a.back{color:#1e7a48;font-weight:700;text-decoration:none;font-size:14px}
+h1{font-size:20px;font-weight:900;margin:10px 2px 2px}
+.sub{font-size:12px;color:#6c6c70;margin:0 2px 12px;line-height:1.6}
+.card{background:#fff;border-radius:16px;padding:14px 12px;margin-bottom:14px;box-shadow:0 6px 16px rgba(80,60,20,.08)}
+.card h2{font-size:16px;font-weight:900;margin-bottom:8px}
+.kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px}
+.kpi div{background:#f7f5ef;border-radius:10px;padding:8px 6px;text-align:center}
+.kpi b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.kpi div>span{font-size:11px;color:#6c6c70}
+.note{font-size:11.5px;color:#6c6c70;line-height:1.6;margin-top:4px}
+.minus{color:#c0392b}.plus{color:#1e7a48}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+th{font-size:11px;color:#6c6c70;font-weight:700;padding:4px 3px;border-bottom:1px solid #e0dacd;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 3px;border-bottom:1px solid #f0ece2;text-align:right;white-space:nowrap;font-size:13px}
+tr.d{cursor:pointer}
+tr.d.open td{background:#fbf8f0}
+tr.det td{background:#fbf8f0;font-size:12px;color:#3a3a3c;white-space:normal;text-align:left;padding:6px 8px}
+tr.after td:first-child{color:#c0392b}
+.wait{color:#a8a294}
+.sm{font-size:11px;color:#8a8478}
+.seg{display:flex;gap:6px;margin:6px 0 2px}
+.seg button{flex:1;appearance:none;border:1px solid #e0dacd;background:#fff;border-radius:8px;padding:6px 0;font-family:inherit;font-size:12.5px;font-weight:700;color:#6c6c70}
+.seg button.on{background:#1e7a48;border-color:#1e7a48;color:#fff}
+#msg{font-size:12px;color:#c0392b;margin:4px 2px}
+</style>
+</head>
+<body>
+<a class="back" href="https://sakae-garden.github.io/">← ホーム</a>
+<h1>12月の見込みと実績</h1>
+<div class="sub">前日の分は翌朝（5〜6時ごろ）に確定します。今日の分は途中なので出しません。<br>赤い日付＝12/25〜31（ヤオコーに提出済みの期間）。行を押すと中身が出ます。</div>
+<div id="msg"></div>
+
+<div class="card">
+  <h2>収量（1番）</h2>
+  <div class="kpi">
+    <div><span>見込み（累計）</span><b id="hF">–</b></div>
+    <div><span>実績（累計）</span><b id="hA">–</b></div>
+    <div><span>差</span><b id="hD">–</b></div>
+  </div>
+  <div class="note" id="hNote"></div>
+  <table><thead><tr><th>日付</th><th>見込み</th><th>実績</th><th>差</th><th>累計の差</th></tr></thead><tbody id="hT"></tbody></table>
+</div>
+
+<div class="card">
+  <h2>ヤオコーの売上</h2>
+  <div class="kpi">
+    <div><span>見込み（累計）</span><b id="sF">–</b></div>
+    <div><span>実績（累計）</span><b id="sA">–</b></div>
+    <div><span>差</span><b id="sD">–</b></div>
+  </div>
+  <div class="note" id="sNote"></div>
+  <table><thead><tr><th>商品</th><th>見込み</th><th>実績</th><th>差</th><th>比</th></tr></thead><tbody id="pT"></tbody></table>
+  <div class="note">点数の累計（昨日まで）。値段でくくっています（99円＝150円未満、198円＝178〜258円、398円＝280〜549円、598円以上＝550〜749円）。</div>
+  <table><thead><tr><th>日付</th><th>見込み</th><th>実績</th><th>差</th><th>累計の差</th></tr></thead><tbody id="sT"></tbody></table>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/login.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = {"dates":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"],"harv":[100.8,155.4,139.3,128.3,52.5,294.6,355.2,96.2,250.2,145.2,40.2,40.2,236.2,326.9,95.9,95.9,200.9,39.9,95.9,235.9,354.9,165.9,95.9,144.9,39.9,95.9,235.9,39.9,39.9,0.0,0.0],"need":[86.3,95.1,87.3,88.9,146.1,141.2,90.3,88.7,93.4,87.4,85.8,146.9,143.9,87.6,88.1,95.9,88.7,84.4,144.1,146.8,99.9,97.9,96.0,86.8,132.6,180.5,244.8,320.9,351.8,559.7,455.4],"cnt":{"99":[320,465,320,315,385,400,320,330,450,325,310,410,365,345,315,460,325,325,385,375,320,340,445,350,355,365,670,860,890,1370,1190],"198":[470,460,480,480,610,590,490,470,460,460,470,630,590,460,490,470,490,440,590,630,480,460,470,460,620,900,1110,1450,1570,2590,2200],"398":[50,60,50,60,245,225,60,60,55,60,50,230,250,55,50,60,50,55,245,240,110,105,65,50,175,250,380,485,560,895,620],"598":[0,0,0,0,20,20,0,0,0,0,0,20,20,0,0,0,0,0,20,20,5,5,0,0,20,35,40,60,70,100,90],"360":[60,65,60,65,50,60,65,55,65,55,80,50,60,55,60,55,70,70,40,65,65,55,60,70,130,130,130,130,130,130,130],"980":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10,10,10],"798":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10]},"amt":[166240,184395,168220,173505,286365,279530,175980,169410,180920,166935,172450,286830,286015,166925,169705,182280,174295,166385,278805,292745,196890,189320,184585,170830,323515,435565,574670,744750,814510,1284440,1050570]};
+  var GAS = 'https://script.google.com/macros/s/AKfycbxGqsjIbO9PDjUpf2EWRD8AkVvYc7V77OJrh7h_PZCqtuV4aUL7NYz83VsNc5lY6sXONw/exec';
+  var KEYS = ['99', '198', '398', '598', '980', '798', '360'];
+  var NAME = { '99': '99円', '198': '198円（258円）', '398': '398円', '598': '598円以上', '980': '980円', '798': '798円', '360': '360円（傷）' };
+  var PRICE = { '99': 99, '198': 198, '398': 398, '598': 598, '980': 980, '798': 798, '360': 360 };
+  var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+  var M = window.DEC12_MOCK || null;   // 手元の試験だけが使う差し替え口
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  var now = M && M.now ? new Date(M.now) : new Date();
+  var today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  var upto = F.dates.filter(function (d) { return d < today; });   // 昨日まで
+  function md(ymd) { var p = ymd.split('-').map(Number); return p[1] + '/' + p[2] + '（' + WEEK[new Date(p[0], p[1] - 1, p[2]).getDay()] + '）'; }
+  function kg(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function yen(v) { return v == null ? '–' : '¥' + Math.round(v).toLocaleString('ja-JP'); }
+  function num(v) { return v == null ? '–' : Math.round(v).toLocaleString('ja-JP'); }
+  function sg(v, f) { if (v == null) return '<span class="wait">–</span>'; var c = v < 0 ? 'minus' : v > 0 ? 'plus' : ''; return '<span class="' + c + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v)) + '</span>'; }
+  function pct(a, f) { return f ? Math.round(a / f * 100) + '%' : '–'; }
+  function idx(d) { return F.dates.indexOf(d); }
+  function amtF(i) { return F.amt[i]; }
+  function cntF(k, i) { return (F.cnt[k] || [])[i] || 0; }
+  function priceKey(p) {
+    if (p === 360) return '360';
+    if (p < 150) return '99';
+    if (p < 280) return '198';
+    if (p < 550) return '398';
+    if (p < 750) return '598';
+    if (p < 900) return '798';
+    return '980';
+  }
+
+  // ---------------------------------------------------------------- 収量（刈り取り記録）
+  var harv = {};   // date -> {s1, s2, c}
+  function drawHarv(err) {
+    var cf = 0, ca = 0, rows = [], cum = 0, n = 0;
+    upto.forEach(function (d) {
+      var i = idx(d), f = F.harv[i], r = harv[d], a = r && r.s1 != null ? r.s1 : null;
+      var diff = null;
+      if (a != null) { cf += f; ca += a; cum += a - f; diff = a - f; n++; }
+      rows.push('<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="h' + d + '"><td>' + md(d) + '</td><td>' + kg(f) + '</td><td>' + (a == null ? '<span class="wait">未入力</span>' : kg(a)) + '</td><td>' + sg(diff, kg) + '</td><td>' + (a == null ? '' : sg(cum, kg)) + '</td></tr>');
+      rows.push('<tr class="det" data-p="h' + d + '" hidden><td colspan="5">1番 ' + kg(a) + 'kg ／ 2番以降 ' + kg(r && r.s2) + 'kg ／ 傷 ' + kg(r && r.c) + 'kg ／ 必要量（ヤオコー＋ハーズ）' + kg(F.need[i]) + 'kg</td></tr>');
+    });
+    $('hT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
+    $('hF').textContent = kg(cf); $('hA').textContent = kg(ca); $('hD').innerHTML = n ? sg(ca - cf, kg) + '<span class="sm"> kg</span>' : '–';
+    var mF = F.harv.reduce(function (s, v) { return s + v; }, 0);
+    $('hNote').innerHTML = (err ? '<span class="minus">刈り取り記録を読めませんでした：' + err + '</span><br>' : '') +
+      '入力のある日だけで累計を比べています（' + n + '日分）。12月の見込みの合計は ' + kg(mF) + 'kg（1番だけ・360円の傷は除く）。<br>寄居と森林公園で同じ日に入れた菌床でも刈る日が1日ずれることがあるので、日ごとの差より累計の差を見ます。';
+  }
+  function loadHarv() {
+    if (M && M.harv) { M.harv.forEach(function (r) { harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; }); drawHarv(); return; }
+    var C = window.TougouCommon, L = window.SgLogin;
+    function page(before, tries) {
+      return C.api('kari.list', before ? { site: 'all', before: before } : { site: 'all' }).then(function (res) {
+        var rows = res.rows || [];
+        rows.forEach(function (r) { if (r.date >= '2026-12-01' && r.date <= '2026-12-31') harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; });
+        drawHarv();
+        var oldest = rows.length ? rows[rows.length - 1].date : '';
+        if (res.more && oldest > '2026-12-01' && tries < 4) return page(oldest, tries + 1);
+      });
+    }
+    var ready = L.initWork({ lazy: true });
+    function go() { page('', 0).catch(function (e) { drawHarv(e && e.message || '通信できませんでした'); }); }
+    ready.then(go, go);
+  }
+
+  // ---------------------------------------------------------------- ヤオコーの売上（日報の getDayData）
+  var sales = {};   // date -> {amt, cnt:{key:n}} / null＝販売数がまだ無い
+  var cbN = 0;
+  function jsonp(url) {
+    return new Promise(function (ok, ng) {
+      var cb = 'dec12cb' + (cbN++), s = document.createElement('script');
+      var t = setTimeout(function () { cl(); ng(new Error('時間切れ')); }, 45000);
+      function cl() { clearTimeout(t); delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
+      window[cb] = function (d) { cl(); ok(d); };
+      s.onerror = function () { cl(); ng(new Error('通信できませんでした')); };
+      s.src = url + '&callback=' + cb + '&_=' + Date.now();
+      document.body.appendChild(s);
+    });
+  }
+  function parseDay(stores) {
+    var out = { amt: 0, cnt: {} }, any = false;
+    Object.keys(stores || {}).forEach(function (name) {
+      if (name.indexOf('ヤオコー') !== 0) return;
+      var items = (stores[name] && stores[name].items) || [];
+      items.forEach(function (it) {
+        var m = /^販売数_(?:臨#)?¥(\d+)/.exec(String(it.label || ''));
+        if (!m || it.value === '' || it.value == null) return;
+        var n = parseInt(it.value, 10); if (!(n >= 0)) return;
+        var p = parseInt(m[1], 10), k = priceKey(p);
+        any = true;
+        out.cnt[k] = (out.cnt[k] || 0) + n;
+        out.amt += n * p;
+      });
+    });
+    return any ? out : null;
+  }
+  function drawSales() {
+    var cf = 0, ca = 0, cum = 0, n = 0, rows = [], pf = {}, pa = {};
+    upto.forEach(function (d) {
+      var i = idx(d), f = amtF(i), s = sales[d], a = s ? s.amt : null, diff = null;
+      if (s) {
+        cf += f; ca += a; cum += a - f; diff = a - f; n++;
+        KEYS.forEach(function (k) { pf[k] = (pf[k] || 0) + cntF(k, i); pa[k] = (pa[k] || 0) + (s.cnt[k] || 0); });
+      }
+      var st = s === undefined ? '<span class="wait">読込中</span>' : s === null ? '<span class="wait">未取得</span>' : yen(a);
+      rows.push('<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="s' + d + '"><td>' + md(d) + '</td><td>' + yen(f) + '</td><td>' + st + '</td><td>' + sg(diff, yen) + '</td><td>' + (s ? sg(cum, yen) : '') + '</td></tr>');
+      var det = KEYS.filter(function (k) { return cntF(k, i) || (s && s.cnt[k]); }).map(function (k) {
+        return NAME[k] + '：' + (s ? num(s.cnt[k] || 0) : '–') + ' ／ 見込み ' + num(cntF(k, i));
+      }).join('<br>');
+      rows.push('<tr class="det" data-p="s' + d + '" hidden><td colspan="5">' + (det || '–') + '</td></tr>');
+    });
+    $('sT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
+    $('pT').innerHTML = KEYS.filter(function (k) { return pf[k] || pa[k]; }).map(function (k) {
+      return '<tr><td>' + NAME[k] + '</td><td>' + num(pf[k] || 0) + '</td><td>' + num(pa[k] || 0) + '</td><td>' + sg((pa[k] || 0) - (pf[k] || 0), num) + '</td><td>' + pct(pa[k] || 0, pf[k] || 0) + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="wait">–</td></tr>';
+    $('sF').textContent = yen(cf); $('sA').textContent = yen(ca); $('sD').innerHTML = n ? sg(ca - cf, yen) : '–';
+    var m24 = F.amt.slice(0, 24).reduce(function (s, v) { return s + v; }, 0), mAll = F.amt.reduce(function (s, v) { return s + v; }, 0);
+    $('sNote').innerHTML = '販売数（エスマルシェ）×値段、手数料を引く前・税抜。販売数が取れた日だけで累計を比べています（' + n + '日分）。<br>' +
+      '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。売上の見込みの表の ¥10,142,580 とは店ごとの値段の分だけ少しずれます）。';
+  }
+  function loadSales() {
+    var list = upto.slice(), running = 0, MAX = 3;
+    function next() {
+      while (running < MAX && list.length) {
+        (function (d) {
+          running++;
+          var p = M && M.sales ? Promise.resolve(M.sales[d] ? { stores: M.sales[d] } : {}) : jsonp(GAS + '?action=getDayData&date=' + encodeURIComponent(d));
+          p.then(function (res) { sales[d] = res && res.stores ? parseDay(res.stores) : null; },
+                 function () { sales[d] = null; $('msg').textContent = '売上を読めなかった日があります。開き直すともう一度読みます。'; })
+           .then(function () { running--; drawSales(); next(); });
+        })(list.shift());
+      }
+    }
+    drawSales(); next();
+  }
+
+  document.addEventListener('click', function (e) {
+    var tr = e.target.closest('tr.d'); if (!tr) return;
+    var det = document.querySelector('tr.det[data-p="' + tr.dataset.k + '"]'); if (!det) return;
+    det.hidden = !det.hidden; tr.classList.toggle('open', !det.hidden);
+  });
+
+  drawHarv(); loadHarv(); loadSales();
+})();
+</script>
+</body>
+</html>

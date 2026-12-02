@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="manifest" href="manifest.json">
-<meta name="sg-build" content="portal-3pages-20261201-noshinsui">
+<meta name="sg-build" content="portal-3pages-20261202-dec12">
 <title>栄ガーデン</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;600&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -17,6 +17,7 @@
    旧 /kanri.html は /index.html#house へ転送。PORTAL_BUILD = 'portal-light-swipe-20261110'
    【2026-11-17 杉さん承認 08:38】配達｜中の作業｜その他 の3ページ。中の作業＝袋出し管理だけ。その他＝前のハウス作業（id は house のまま＝旧 kanri.html の転送先）。PORTAL_BUILD = 'portal-3pages-20261117'
    【2026-11-17 杉さん承認 12:51】直し3：新しい版が出ていたら開いたとき・戻ったときに読み直す（下の sg-build。版を変えたら sg-build も変える）。PORTAL_BUILD = 'portal-3pages-20261117-3'
+   【2026-12-02】配達ページの下に「12月の見込みと実績（12月のみ）」のボタン（tougou/next/dec12.html。2027-01-10 を過ぎたら出さない）。PORTAL_BUILD = 'portal-3pages-20261202-dec12'
    【2026-11-25】中の作業に「刈り取り記録」（tougou/next/kari.html）。その他の準備中の「刈り取り記録」は消した。PORTAL_BUILD = 'portal-3pages-20261125-kari' */
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%}
@@ -63,6 +64,9 @@ body{
 .dots{display:flex;gap:7px;justify-content:center;padding:10px 0 calc(env(safe-area-inset-bottom,0px) + 22px)}
 .dots i{width:7px;height:7px;border-radius:50%;background:#d4cdbd;display:block}
 .dots i.on{background:#1c1c1e}
+.mon{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 20px 0;padding:12px;border:1.5px dashed #b9b09c;border-radius:14px;color:#6c6c70;text-decoration:none;font-size:13.5px;font-weight:700;background:transparent}
+.mon i{font-size:18px}
+.mon:active{transform:scale(.98)}
 .toast{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;padding:0 20px 56px;pointer-events:none;z-index:200}
 .toast-inner{background:#1c1c1e;color:#fff;padding:12px 24px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 4px 16px rgba(0,0,0,.2);transform:translateY(80px);opacity:0;transition:transform .3s,opacity .3s}
 .toast-inner.show{transform:translateY(0);opacity:1}
@@ -92,7 +96,9 @@ const PAGES = [
     { icon:'ti-package',         name:'配達商品',   url:'https://sakae-garden.github.io/nippo/haitatsu.html',    color:'purple' },
     // 店舗依頼ボード（2026-10-03 杉さん了承）
     { icon:'ti-clipboard-text',  name:'店舗依頼',   url:'https://sakae-garden.github.io/nippo/irai.html',        color:'teal'   },
-  ]},
+  ],
+  // 12月だけの見込みと実績（収量・ヤオコーの売上）。タイルとは別に下の方へ小さく（杉さん依頼 2026-12-02 18:48）
+  extra:{ icon:'ti-chart-arrows', name:'12月の見込みと実績（12月のみ）', url:'https://sakae-garden.github.io/tougou/next/dec12.html', until:'2027-01-10' } },
   // 中の従業員が開く場所（2026-11-17）
   { id:'naka', label:'中の作業', apps:[
     { icon:'ti-layout-grid', name:'袋出し管理', url:'https://sakae-garden.github.io/tougou/next/fukuro.html', color:'orange' },
@@ -124,7 +130,13 @@ PAGES.forEach((pg, idx) => {
     if (app.wip) a.addEventListener('click', e => { e.preventDefault(); showToast('このアプリは現在準備中です'); });
     grid.appendChild(a);
   });
-  sec.appendChild(grid); pages.appendChild(sec);
+  sec.appendChild(grid);
+  if (pg.extra && (!pg.extra.until || new Date().toISOString().slice(0,10) <= pg.extra.until)) {
+    const x = document.createElement('a'); x.className = 'mon'; x.href = pg.extra.url;
+    x.innerHTML = `<i class="ti ${pg.extra.icon}" aria-hidden="true"></i><span>${pg.extra.name}</span>`;
+    sec.appendChild(x);
+  }
+  pages.appendChild(sec);
   dots.appendChild(document.createElement('i'));
 });
 
