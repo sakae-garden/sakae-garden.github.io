@@ -99,6 +99,14 @@ textarea{resize:vertical;min-height:60px}
 .kewpie-subtotals{margin-top:12px;padding:12px;background:#faf8f4;border-radius:8px}
 .kewpie-subtotals .kewpie-sub-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:14px;color:#555}
 .kewpie-subtotals .kewpie-sub-row strong{color:#2c3e2d}
+
+/* 請求書タブ */
+.inv-note{font-size:13px;color:#666;margin:6px 0 10px}
+.inv-msg{margin-top:12px;font-size:14px;line-height:1.6}
+.inv-msg.ng{color:#b91c1c}
+.btn:disabled{opacity:.5}
+.inv-regen{margin-top:28px;text-align:right}
+.inv-regen-link{background:none;border:none;padding:4px;font-size:12px;color:#999;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -114,6 +122,7 @@ textarea{resize:vertical;min-height:60px}
     <div class="tab active" onclick="switchTab('input')">入力</div>
     <div class="tab" onclick="switchTab('history')">履歴</div>
     <div class="tab" onclick="switchTab('summary')">集計</div>
+    <div class="tab" onclick="switchTab('invoice')">請求書</div>
   </div>
 
   <!-- ===== 入力タブ ===== -->
@@ -165,6 +174,19 @@ textarea{resize:vertical;min-height:60px}
     <div class="card">
       <h2>月別集計</h2>
       <div id="summary-content"><div class="loading">読み込み中...</div></div>
+    </div>
+  </div>
+
+  <!-- ===== 請求書タブ（受け付けるだけ。完了はメール） ===== -->
+  <div id="tab-invoice" style="display:none">
+    <div class="card">
+      <h2>請求書</h2>
+      <p class="inv-note">前月分の請求書・角印入りPDF・チェックファイルを作ります。完了はメールでお知らせします。請求書は毎月2日以降・1回だけです（作り直しは一番下から。パスコードが要ります）。</p>
+      <button class="btn btn-primary" id="inv-run" onclick="invRun('invoice')"></button>
+      <button class="btn btn-secondary" id="inv-check" onclick="invRun('check')"></button>
+      <p class="inv-note">チェックファイルだけは何度でも作れます（請求書を作る前の確認用）。</p>
+      <div id="inv-msg" class="inv-msg"></div>
+      <div class="inv-regen"><button type="button" class="inv-regen-link" id="inv-regen" onclick="invRegen()">作り直す</button></div>
     </div>
   </div>
 </div>
@@ -263,12 +285,70 @@ function assertOk(res) {
 function switchTab(tab) {
   currentTab = tab;
   document.querySelectorAll('.tab').forEach((t,i) => {
-    t.classList.toggle('active', ['input','history','summary'][i]===tab);
+    t.classList.toggle('active', ['input','history','summary','invoice'][i]===tab);
   });
   document.getElementById('tab-input').style.display = tab==='input'?'':'none';
   document.getElementById('tab-history').style.display = tab==='history'?'':'none';
   document.getElementById('tab-summary').style.display = tab==='summary'?'':'none';
+  document.getElementById('tab-invoice').style.display = tab==='invoice'?'':'none';
   if (tab==='history' || tab==='summary') loadRecords();
+  if (tab==='invoice') invOpen();
+}
+
+// ── 請求書タブ ──
+// 作る月はサーバが「今日の前月」に決める。送る年月は、画面に出した月とずれていないかの確認用。
+// 返事は「受け付けました／作成済み／作成中／断った理由」だけ（金額・リンクはメールにだけ載る）。
+let invYm = null;   // {year, month}
+function invPrevMonth() {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return { year: d.getFullYear(), month: d.getMonth() + 1 };
+}
+function invOpen() {
+  invYm = invPrevMonth();
+  document.getElementById('inv-run').textContent = invYm.month + '月分の請求書を作成';
+  document.getElementById('inv-check').textContent = invYm.month + '月分のチェックファイルだけ作る';
+}
+function invShow(text, ng) {
+  const el = document.getElementById('inv-msg');
+  el.textContent = text;
+  el.className = 'inv-msg' + (ng ? ' ng' : '');
+}
+async function invRun(kind) {
+  if (!invYm) invOpen();
+  const what = kind === 'check' ? 'チェックファイル' : '請求書';
+  if (!confirm(invYm.month + '月分の' + what + 'を作成します。よろしいですか')) return;
+  const btns = ['inv-run', 'inv-check'].map(id => document.getElementById(id));
+  btns.forEach(b => b.disabled = true);
+  invShow('送信中…');
+  try {
+    const res = await jsonp({ action: kind === 'check' ? 'generateCheckFile' : 'generateInvoices',
+                              year: invYm.year, month: invYm.month });
+    invShow((res && res.message) || (res && res.error) || 'サーバエラー', !(res && res.success));
+  } catch (e) {
+    invShow('受け付けたかわかりません（' + e.message + '）。数分してメールが来なければ、もう一度押してください（2回目は作成中／作成済みと返ります）。', true);
+  } finally {
+    btns.forEach(b => b.disabled = false);
+  }
+}
+// 作り直す（パスコード付き）。シート・PDF・チェックファイル・キユーピーの下書きを作り直す
+async function invRegen() {
+  if (!invYm) invOpen();
+  if (!confirm(invYm.month + '月分の請求書を作り直します。\n\n手直しは消えます。送付済みのPDFとは別ファイルになります。\n（前のシート・PDFはゴミ箱へ。キユーピーの下書きも作り直します）\n\nよろしいですか')) return;
+  const passcode = prompt('パスコードを入力してください');
+  if (passcode === null || passcode === '') return;
+  const btns = ['inv-run', 'inv-check', 'inv-regen'].map(id => document.getElementById(id));
+  btns.forEach(b => b.disabled = true);
+  invShow('送信中…');
+  try {
+    const res = await jsonp({ action: 'regenerateInvoices', year: invYm.year, month: invYm.month, passcode });
+    invShow((res && res.message) || (res && res.error) || 'サーバエラー', !(res && res.success));
+  } catch (e) {
+    invShow('受け付けたかわかりません（' + e.message + '）。数分してメールが来なければ、もう一度押してください。', true);
+  } finally {
+    btns.forEach(b => b.disabled = false);
+  }
 }
 
 function changeMonth(delta) {
