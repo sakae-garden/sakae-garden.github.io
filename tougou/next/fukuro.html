@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261126-9">
+<meta name="sg-build" content="fukuro-20261204-11">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -44,6 +44,11 @@
   - 直し9（指示 20261126-2205）：同じ日に置いた月夜野と栄が1色に見えた。面の中を「並べた日＋菌床」の組で分け（同じ日でも斜めの2色）、
     栄の部分は日付の色の上に斜線＋太めの濃い緑の枠・「栄」の札を大きく。数字は「月29」「栄13」の2行（同じ日）・「29+栄13」（日が違う）。
     凡例に「斜線＝栄（自社培養）」。直す・予約・記録の画面の面と色見本も同じ斜線
+  - 直し11（指示 20261204-1406）：棚は Cloud Run nippo-api の tanaList（ログイン不要・GAS tana.list と同じ形で baiyou だけ無い）で読む。
+    8秒で返らない・501／503 等なら GAS tana.list。棚の表示はログインを待たない（ログインは裏で進め、送るときに使う）。
+    培養舎の残りは GAS baiyou.list を裏で読んで後から埋める（棚はこれを待たない。数が来る前に栄で記録しても GAS が確かめる）。
+    GAS の読み取り（tana.list・baiyou.list）は10秒で返らなければ1回だけ読み直し、2回目もだめなら「読み込めませんでした。↻ を押してください」。
+    書き込み（順番待ち）には上限を足さない（二重の記録を防ぐ）
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -304,6 +309,22 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   function gas(action, params) {
     return C.api(action, params).then(function (res) { lsPut(LS.okAt, Date.now()); return res; });
   }
+  /**
+   * 直し11：GAS の読み取り。名字が決まってから（initWork）呼び、10秒で返らなければ1回だけ読み直す。2回目もだめなら e.timeout で止める。
+   * 読むだけなので、見切った1回目が後から返っても害はない（書き込みには使わない）
+   */
+  var READ_LIMIT_MS = 10000;
+  function readGas(action, params) {
+    function once() {
+      return new Promise(function (ok, ng) {
+        var t = setTimeout(function () { var e = new Error('読み込めませんでした。↻ を押してください'); e.timeout = true; ng(e); }, READ_LIMIT_MS);
+        gas(action, params).then(function (r) { clearTimeout(t); ok(r); }, function (e) { clearTimeout(t); ng(e); });
+      });
+    }
+    return Promise.resolve(ready).catch(function () {}).then(once)
+      .catch(function (e) { if (e && e.timeout) return once(); throw e; });
+  }
+  function readErr(err) { return err && err.timeout ? err.message : '読み込めません' + (err && err.network ? '' : '：' + (err && err.message || err)); }
 
   // ---------------------------------------------------------------- 画面の切り替え
   function setTab(t) {
@@ -459,19 +480,16 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
     $('recBtn').disabled = tanaWait();
     drawReload();
   }
-  /**
-   * 開いたときにログインが切れていそうなら、始めるときにセッションを外してログインを先に走らせ（initWork の lazy）、
-   * その間に前のトークンで tana.list を呼ぶ。通ればそれを使い、切れていれば（AUTH）ログインを待って呼び直す
-   */
-  var oldToken = null;
+  /** 直し11：Cloud Run の tanaList（ログイン不要）。8秒で返らない・読めない（501／503 等）なら GAS tana.list */
   function listTana(site) {
-    var tok = oldToken; oldToken = null;
-    if (!tok) return gas('tana.list', { site: site });
-    return C.callApi({ action: 'tana.list', token: tok, site: site }).then(function (res) {
-      if (res && res.ok) { lsPut(LS.okAt, Date.now()); return res; }
-      if (res && res.code === 'AUTH') return gas('tana.list', { site: site });
-      var e = new Error((res && res.error) || 'サーバがエラーを返しました。'); e.code = res && res.code; throw e;
-    }, function () { return gas('tana.list', { site: site }); });
+    if (C.DEMO) return readGas('tana.list', { site: site });   // デモ表示は今までどおり GAS の仮の数字
+    var ac = window.AbortController ? new AbortController() : null;
+    var timer = ac && setTimeout(function () { ac.abort(); }, 8000);
+    return fetch(BOARD_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac ? ac.signal : undefined,
+                              body: JSON.stringify({ action: 'tanaList', params: { site: site } }) })
+      .then(function (x) { clearTimeout(timer); return x.json(); })
+      .then(function (res) { if (!res || !res.ok || !Array.isArray(res.rooms)) throw new Error((res && res.error) || '読めません'); return res; })
+      .catch(function () { clearTimeout(timer); return readGas('tana.list', { site: site }); });
   }
   function loadTana(site, manual) {
     st.tanaBusy[site] = (st.tanaBusy[site] || 0) + 1; drawTanaLoad();
@@ -480,11 +498,12 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
       // 読んでいる間に送り終えた操作があれば、その応答の棚の方が新しい
       var b = baseOf(site), fresh = (st.wseq[site] || 0) === seq;
       setTana(site, fresh || !b ? res : Object.assign({}, res, { faces: b.faces }));
-      if (fresh && res.baiyou) setBai(site, res.baiyou);   // 直し8：棚と一緒に培養舎の残りも届く
+      if (fresh && res.baiyou) setBai(site, res.baiyou);   // GAS に切り替えたときは棚と一緒に培養舎の残りも届く
+      else if (!res.baiyou && !st.baiBusy[site]) loadBaiyou(site);   // Cloud Run には無いので裏で読む（棚の表示は待たない）
       $('tanaMsg').textContent = '';
       if (manual && st.site === site && st.tab === 'tana') toast('最新にしました');
     }, function (err) {
-      if (st.site === site) $('tanaMsg').textContent = '読み込めません' + (err && err.network ? '' : '：' + (err && err.message || err));
+      if (st.site === site) $('tanaMsg').textContent = readErr(err);
     }).then(function () { st.tanaBusy[site]--; drawTanaLoad(); });
   }
   function setTana(site, res) {
@@ -1214,13 +1233,13 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   function loadBaiyou(site, manual) {
     st.baiBusy[site] = (st.baiBusy[site] || 0) + 1; drawBaiLoad();
     var seq = st.wseq[site] || 0;
-    gas('baiyou.list', { site: site }).then(function (res) {
+    readGas('baiyou.list', { site: site }).then(function (res) {
       if ((st.wseq[site] || 0) === seq || !baiBase(site)) setBai(site, res);   // 読んでいる間に送り終えた操作があれば、その応答の方が新しい
       else setBai(site, Object.assign({}, baiBase(site), { upcoming: res.upcoming }));
       if (st.site === site) $('bMsg').textContent = '';
       if (manual && st.site === site && st.tab === 'baiyou') toast('最新にしました');
     }, function (err) {
-      if (st.site === site) $('bMsg').textContent = '読み込めません' + (err && err.network ? '' : '：' + (err && err.message || err));
+      if (st.site === site) $('bMsg').textContent = readErr(err);
     }).then(function () { st.baiBusy[site]--; drawBaiLoad(); if (st.site === site && st.tab === 'baiyou') renderBaiyou(); });
   }
   function baiPend(site) {
@@ -1307,14 +1326,14 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   drawSites();
   var sess = lsGet(L.KEYS.work);
   if (!C.DEMO && L.person() && sess && sess.token && !(Number(lsGet(LS.okAt)) > Date.now() - STALE_MS)) {
-    oldToken = sess.token;
-    lsPut(L.KEYS.work, null);   // initWork（lazy）がすぐログインを始める
+    lsPut(L.KEYS.work, null);   // ログインが切れていそうなら initWork（lazy）がすぐ裏でログインを始める（送るときに使う）
   }
   var ready = L.initWork({ lazy: true });   // セッションの置き場の設定はここで済む（デモの GAS もこの後に呼ぶ）
-  // 仕入れはログインが要らないので、ログインを待たずに読み始める（棚で開いたときも先に読んでおく）
+  // 仕入れ・棚（Cloud Run）はログインが要らないので、ログインを待たずに読み始める（棚で開いたときも仕入れを先に読んでおく）
   loadMonth(st.calYm);
+  setTab(st.tab);
   // 順番待ちの続き（前に閉じたときに送り終えていなかった操作）はログインを待ってから送る
-  ready.then(function () { setTab(st.tab); authOk = true; pump(); }, function () { setTab(st.tab); authOk = true; pump(); });
+  ready.then(function () { authOk = true; pump(); }, function () { authOk = true; pump(); });
 })();
 </script>
 <script>
