@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261202-3">
+<meta name="sg-build" content="dec12-20261204-1">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -13,6 +13,7 @@
   - ヤオコー売上：見込み＝12月の需要の見込み 確定版24（13店の合計の袋数×標準の値段。198円は12/25から258円）
           実績＝日報の getDayData（エスマルシェの販売数_¥…）×値段。ヤオコーの店だけ。値段で商品をくくる
   - 前日分は翌朝（5〜6時ごろ）に確定する。今日の分は途中なので出さない
+  - 刈り取り記録は開くたび・アプリに戻ったとき（1分以上たっていれば）に読み直す。読み終えるまでは「読込中」。日付が変わっていたら開き直す（2026-12-04 指示 20261204-1625）
 -->
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -144,13 +145,16 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
 
   // ---------------------------------------------------------------- 収量（刈り取り記録）
   var harv = {};   // date -> {s1, s2, c}
+  var harvBusy = true, harvErr = false, harvGen = 0;   // 読み終えるまでは「未入力」ではなく「読込中」を出す（入力が無いのか、まだ届いていないのかを分ける）
+  function noVal() { return '<span class="wait">' + (harvBusy ? '読込中' : harvErr ? '読めず' : '未入力') + '</span>'; }
   function drawHarv(err) {
+    harvErr = !!err;
     var cf = 0, ca = 0, rows = [], cum = 0, n = 0;
     upto.forEach(function (d) {
       var i = idx(d), f = F.harv[i], r = harv[d], a = r && r.s1 != null ? r.s1 : null;
       var diff = null;
       if (a != null) { cf += f; ca += a; cum += a - f; diff = a - f; n++; }
-      rows.push('<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="h' + d + '"><td>' + md(d) + '</td><td>' + kg(f) + '</td><td>' + (a == null ? '<span class="wait">未入力</span>' : kg(a)) + '</td><td>' + sg(diff, kg) + '</td><td>' + (a == null ? '' : sg(cum, kg)) + '</td></tr>');
+      rows.push('<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="h' + d + '"><td>' + md(d) + '</td><td>' + kg(f) + '</td><td>' + (a == null ? noVal() : kg(a)) + '</td><td>' + sg(diff, kg) + '</td><td>' + (a == null ? '' : sg(cum, kg)) + '</td></tr>');
       rows.push('<tr class="det" data-p="h' + d + '" hidden><td colspan="5">1番 ' + kg(a) + 'kg ／ 2番以降 ' + kg(r && r.s2) + 'kg ／ 傷 ' + kg(r && r.c) + 'kg ／ 必要量（ヤオコー＋ハーズ）' + kg(F.need[i]) + 'kg</td></tr>');
     });
     $('hT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
@@ -159,32 +163,38 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
       var r = harv[d], v = r && r.s2 != null ? r.s2 : null;
       if (r && r.s1 != null) c1all += r.s1;
       if (v != null) { c2 += v; n2++; }
-      r2.push('<tr><td>' + md(d) + '</td><td>' + (v == null ? '<span class="wait">未入力</span>' : kg(v)) + '</td><td>' + (v == null ? '' : kg(c2)) + '</td><td>' + kg(r && r.c) + '</td></tr>');
+      r2.push('<tr><td>' + md(d) + '</td><td>' + (v == null ? noVal() : kg(v)) + '</td><td>' + (v == null ? '' : kg(c2)) + '</td><td>' + kg(r && r.c) + '</td></tr>');
     });
     $('h2T').innerHTML = r2.join('') || '<tr><td colspan="4" class="wait">12/2から出ます</td></tr>';
     $('h2A').textContent = n2 ? kg(c2) + ' kg' : '–';
     $('h12A').textContent = n2 || n ? kg(c1all + c2) + ' kg' : '–';
     var fut = F.dates.filter(function (d) { return d >= today; }), cumF = F.harv.slice(0, idx(fut[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
     $('hFut').innerHTML = fut.map(function (d) { var i = idx(d); cumF += F.harv[i]; return '<tr class="' + (d >= '2026-12-25' ? 'after' : '') + '"><td>' + md(d) + '</td><td>' + kg(F.harv[i]) + '</td><td>' + kg(cumF) + '</td><td>' + kg(F.need[i]) + '</td></tr>'; }).join('');
-    $('hF').textContent = kg(cf); $('hA').textContent = kg(ca); $('hD').innerHTML = n ? sg(ca - cf, kg) + '<span class="sm"> kg</span>' : '–';
+    $('hF').textContent = n ? kg(cf) : '–'; $('hA').textContent = n ? kg(ca) : '–'; $('hD').innerHTML = n ? sg(ca - cf, kg) + '<span class="sm"> kg</span>' : '–';
     var mF = F.harv.reduce(function (s, v) { return s + v; }, 0);
     $('hNote').innerHTML = (err ? '<span class="minus">刈り取り記録を読めませんでした：' + err + '</span><br>' : '') +
+      (harvBusy ? '刈り取り記録を読んでいます…<br>' : '') +
       '入力のある日だけで累計を比べています（' + n + '日分）。12月の見込みの合計は ' + kg(mF) + 'kg（1番だけ・360円の傷は除く）。<br>寄居と森林公園で同じ日に入れた菌床でも刈る日が1日ずれることがあるので、日ごとの差より累計の差を見ます。';
   }
+  // 毎回 kari.list を読み直す（端末に控えを置かない）。読み終えるまで前の値は出さない
+  var ready = null;
   function loadHarv() {
-    if (M && M.harv) { M.harv.forEach(function (r) { harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; }); drawHarv(); return; }
+    var gen = ++harvGen, got = {};
+    harv = {}; harvBusy = true; drawHarv();
+    if (M && M.harv) { M.harv.forEach(function (r) { harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; }); harvBusy = false; drawHarv(); return; }
     var C = window.TougouCommon, L = window.SgLogin;
     function page(before, tries) {
       return C.api('kari.list', before ? { site: 'all', before: before } : { site: 'all' }).then(function (res) {
+        if (gen !== harvGen) return;   // 読み直しが始まっていたら捨てる
         var rows = res.rows || [];
-        rows.forEach(function (r) { if (r.date >= '2026-12-01' && r.date <= '2026-12-31') harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; });
-        drawHarv();
+        rows.forEach(function (r) { if (r.date >= '2026-12-01' && r.date <= '2026-12-31') got[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; });
         var oldest = rows.length ? rows[rows.length - 1].date : '';
         if (res.more && oldest > '2026-12-01' && tries < 4) return page(oldest, tries + 1);
+        harv = got; harvBusy = false; drawHarv();
       });
     }
-    var ready = L.initWork({ lazy: true });
-    function go() { page('', 0).catch(function (e) { drawHarv(e && e.message || '通信できませんでした'); }); }
+    ready = ready || L.initWork({ lazy: true });
+    function go() { page('', 0).catch(function (e) { if (gen !== harvGen) return; harvBusy = false; drawHarv(e && e.message || '通信できませんでした'); }); }
     ready.then(go, go);
   }
 
@@ -271,7 +281,21 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
     det.hidden = !det.hidden; tr.classList.toggle('open', !det.hidden);
   });
 
-  drawHarv(); loadHarv(); loadSales();
+  loadHarv(); loadSales();
+
+  // アプリに戻ったとき（開いたままの画面・戻る）：日付が変わっていたら開き直す（「昨日まで」の範囲が変わる）。
+  // 同じ日なら、1分以上たっていれば刈り取り記録を読み直す（朝に入れた前日分を出す）
+  var shownAt = Date.now();
+  function back() {
+    if (M) return;
+    var d = new Date(), t = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (t !== today) { location.reload(); return; }
+    if (Date.now() - shownAt < 60000) return;
+    shownAt = Date.now();
+    loadHarv();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') back(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) back(); });
 })();
 </script>
 
