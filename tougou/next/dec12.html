@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261204-1">
+<meta name="sg-build" content="dec12-20261204-2">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
   - 収量：見込み＝12月に刈る1番（月夜野の完熟 袋出し+5日×350g、自社培養 袋出し+5日×300g。11/22〜30の袋出し分を含む。運営チャットの「12月の収量と必要量」）
           実績＝刈り取り記録（kari.list・寄居＋森林公園の合算）。1番で見込みと比べ、2番以降・傷は参考に出す
   - ヤオコー売上：見込み＝12月の需要の見込み 確定版24（13店の合計の袋数×標準の値段。198円は12/25から258円）
-          実績＝日報の getDayData（エスマルシェの販売数_¥…）×値段。ヤオコーの店だけ。値段で商品をくくる
+          実績＝日報の getDayData と同じ中身（Cloud Run の getRangeData で12/1〜昨日を1回で。エスマルシェの販売数_¥…）×値段。ヤオコーの店だけ。値段で商品をくくる
   - 前日分は翌朝（5〜6時ごろ）に確定する。今日の分は途中なので出さない
   - 刈り取り記録は開くたび・アプリに戻ったとき（1分以上たっていれば）に読み直す。読み終えるまでは「読込中」。日付が変わっていたら開き直す（2026-12-04 指示 20261204-1625）
 -->
@@ -176,26 +176,52 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
       (harvBusy ? '刈り取り記録を読んでいます…<br>' : '') +
       '入力のある日だけで累計を比べています（' + n + '日分）。12月の見込みの合計は ' + kg(mF) + 'kg（1番だけ・360円の傷は除く）。<br>寄居と森林公園で同じ日に入れた菌床でも刈る日が1日ずれることがあるので、日ごとの差より累計の差を見ます。';
   }
-  // 毎回 kari.list を読み直す（端末に控えを置かない）。読み終えるまで前の値は出さない
+  // 読み込み（指示 20261204-2320）：まず Cloud Run nippo-api（ログイン不要・袋出し管理の tanaList と同じ）を1回ずつ並べて読む。
+  // 8秒で返らない・読めないときだけ今までの GAS（kari.list・getDayData）。GAS は1回10秒で、駄目なら1回だけ読み直して、それでも駄目なら「読めず」
+  var RUN_API = 'https://nippo-api-7lc5gs4g6q-an.a.run.app/api';
+  function runApi(action, params) {
+    var ac = window.AbortController ? new AbortController() : null;
+    var timer = ac && setTimeout(function () { ac.abort(); }, 8000);
+    return fetch(RUN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac ? ac.signal : undefined,
+                            body: JSON.stringify({ action: action, params: params }) })
+      .then(function (x) { clearTimeout(timer); return x.json(); }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function within10(fn) {   // GAS の読み取り：10秒で見切って1回だけ読み直す
+    function once() { return new Promise(function (ok, ng) { var t = setTimeout(function () { ng(new Error('時間切れ')); }, 10000); fn().then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); ng(e); }); }); }
+    return once().catch(function () { return once(); });
+  }
+
+  // 毎回読み直す（端末に控えを置かない）。読み終えるまで前の値は出さない
   var ready = null;
   function loadHarv() {
     var gen = ++harvGen, got = {};
     harv = {}; harvBusy = true; drawHarv();
     if (M && M.harv) { M.harv.forEach(function (r) { harv[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; }); harvBusy = false; drawHarv(); return; }
     var C = window.TougouCommon, L = window.SgLogin;
+    function take(rows) { rows.forEach(function (r) { if (r.date >= '2026-12-01' && r.date <= '2026-12-31') got[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; }); }
+    function done() { if (gen !== harvGen) return; harv = got; harvBusy = false; drawHarv(); }
     function page(before, tries) {
-      return C.api('kari.list', before ? { site: 'all', before: before } : { site: 'all' }).then(function (res) {
+      return within10(function () { return C.api('kari.list', before ? { site: 'all', before: before } : { site: 'all' }); }).then(function (res) {
         if (gen !== harvGen) return;   // 読み直しが始まっていたら捨てる
+        if (!res || res.ok === false) throw new Error((res && res.error) || '読めません');
         var rows = res.rows || [];
-        rows.forEach(function (r) { if (r.date >= '2026-12-01' && r.date <= '2026-12-31') got[r.date] = { s1: r.shukaku_1, s2: r.shukaku_2plus, c: r.shukaku_c }; });
+        take(rows);
         var oldest = rows.length ? rows[rows.length - 1].date : '';
         if (res.more && oldest > '2026-12-01' && tries < 4) return page(oldest, tries + 1);
-        harv = got; harvBusy = false; drawHarv();
+        done();
       });
     }
-    ready = ready || L.initWork({ lazy: true });
-    function go() { page('', 0).catch(function (e) { if (gen !== harvGen) return; harvBusy = false; drawHarv(e && e.message || '通信できませんでした'); }); }
-    ready.then(go, go);
+    function gas() {   // 今までの読み方（ログインしてから kari.list）
+      got = {};
+      ready = ready || L.initWork({ lazy: true });
+      function go() { page('', 0).catch(function (e) { if (gen !== harvGen) return; harvBusy = false; drawHarv(e && e.message || '通信できませんでした'); }); }
+      ready.then(go, go);
+    }
+    runApi('kariList', { site: 'all', from: '2026-12-01', before: '2027-01-01' }).then(function (res) {
+      if (!res || !res.ok || !Array.isArray(res.rows)) throw new Error('読めません');
+      if (gen !== harvGen) return;
+      take(res.rows); done();
+    }).catch(function () { if (gen === harvGen) gas(); });
   }
 
   // ---------------------------------------------------------------- ヤオコーの売上（日報の getDayData）
@@ -260,12 +286,23 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
       '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。12/25からは198円→258円・398円→498円）。';
   }
   function loadSales() {
+    if (!upto.length) { drawSales(); return; }
+    if (M && M.sales) { loadSalesGas(); return; }
+    drawSales();
+    // Cloud Run の getRangeData：12/1〜昨日の getDayData を1回で
+    runApi('getRangeData', { from: upto[0], to: upto[upto.length - 1] }).then(function (res) {
+      if (!res || !res.dates || typeof res.dates !== 'object') throw new Error('読めません');
+      upto.forEach(function (d) { sales[d] = res.dates[d] ? parseDay(res.dates[d]) : null; });
+      drawSales();
+    }).catch(loadSalesGas);
+  }
+  function loadSalesGas() {   // 今までの読み方（日ごとに日報 GAS の getDayData。3本ずつ）
     var list = upto.slice(), running = 0, MAX = 3;
     function next() {
       while (running < MAX && list.length) {
         (function (d) {
           running++;
-          var p = M && M.sales ? Promise.resolve(M.sales[d] ? { stores: M.sales[d] } : {}) : jsonp(GAS + '?action=getDayData&date=' + encodeURIComponent(d));
+          var p = M && M.sales ? Promise.resolve(M.sales[d] ? { stores: M.sales[d] } : {}) : within10(function () { return jsonp(GAS + '?action=getDayData&date=' + encodeURIComponent(d)); });
           p.then(function (res) { sales[d] = res && res.stores ? parseDay(res.stores) : null; },
                  function () { sales[d] = null; $('msg').textContent = '売上を読めなかった日があります。開き直すともう一度読みます。'; })
            .then(function () { running--; drawSales(); next(); });
