@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261204-13">
+<meta name="sg-build" content="fukuro-20261204-14">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -54,6 +54,8 @@
     下の固定バーに「刈り取り・芽かき」→ tana.progress を順番待ちで送る。tana.add 等の応答には progress が無いので、番手の目印（記録の ID の並び）が同じ面は前の値を引き継ぐ
   - 直し13（指示 20261204-2000）：刈り取り・芽かきの面は、小さな図ではなく、いつもの棚の画面を「選ぶ状態」にして選ぶ（日付・色が見えたまま）。
     上の帯はタブに重ね、下のパネルは固定の高さで中身だけ替え、タップでは面の class だけ替える（直し12 は選んだ数の行が出たり伸びたりして下から出る画面の高さが変わり、棚の図がずれていた）
+  - 直し14（指示 20261204-2155）：表示だけ。何もしていない状態（芽かきまだ・0%・記録なし）は何も出さない（点線の丸は廃止）。
+    芽かき済みは右上に「芽済」、刈り取りの札は「50%済」「80%済」（100%は全面しま＋「済」のまま）。入れる画面のボタンは「まだ（戻す）」「0%（戻す）」「50%済」…。記録の形は変えない
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -246,18 +248,18 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .f .kr.all{bottom:0;border-bottom:0}
 .f .pct{position:relative;z-index:2;margin-top:2px;background:#fff;color:#111;font-size:14px;font-weight:700;font-style:normal;letter-spacing:-.3px;
   padding:1px 2px;border-radius:5px;box-shadow:0 1px 3px rgba(0,0,0,.35);line-height:1.1;white-space:nowrap;text-align:center;max-width:100%;box-sizing:border-box;overflow:hidden}
-.f .pct .u{font-size:9px;letter-spacing:0}
+/* 直し14：「%済」は数字の下に小さく（寄居の狭い面 約28px で「50%済」を1行にすると切れる） */
+.f .pct .u{display:block;font-size:9px;letter-spacing:-.5px;line-height:1;margin-top:-1px}
 .f .pct.st{color:#9ca3af}
 .f .pct small{display:block;font-size:10px;font-weight:400;color:#6b7280;line-height:1;letter-spacing:-.4px}
-.f .me{position:absolute;top:1px;right:1px;width:17px;height:17px;border-radius:50%;z-index:2;font-size:11px;font-style:normal;line-height:17px;text-align:center}
+/* 直し14：芽かき済みは「芽済」の白い札（まだは何も出さない）。寄居の狭い面（約29px）にも収まる幅 */
+.f .me{position:absolute;top:1px;right:1px;height:13px;padding:0 1px;border-radius:4px;z-index:2;font-size:10px;font-style:normal;line-height:13px;text-align:center;letter-spacing:-1px;white-space:nowrap}
 .f .me.y{background:#fff;color:#14532d;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
-.f .me.n{border:1.5px dashed #fff;line-height:14px;box-shadow:0 0 0 1.5px rgba(0,0,0,.5)}
 .kleg{display:flex;gap:10px;flex-wrap:wrap;padding:2px 14px 8px;font-size:12px;color:#444}
 .kleg:empty{display:none}
 .kleg i{display:inline-block;width:16px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:3px;font-style:normal;font-size:9px;line-height:14px;text-align:center}
 .kleg .s{background:#8fd19e repeating-linear-gradient(-45deg,rgba(255,255,255,.72) 0 3px,rgba(255,255,255,.28) 3px 7px)}
-.kleg .my{width:14px;border-radius:50%;background:#fff;color:#14532d;font-weight:700;box-shadow:0 0 0 1px #888}
-.kleg .mn{width:14px;border-radius:50%;background:#8fd19e;border:1.5px dashed #fff;box-shadow:0 0 0 1px #888}
+.kleg .my{width:auto;padding:0 1px;background:#fff;color:#14532d;font-weight:700;font-size:10px;letter-spacing:-1px;box-shadow:0 0 0 1px #888;margin-right:1px}
 .foot .two{margin-top:0}
 .foot .kbtn{background:#2f5d3a;font-size:15px}
 .big{display:flex;gap:8px}
@@ -284,7 +286,8 @@ body.picking .f.np{opacity:.3}
 .prow{display:flex;gap:6px;align-items:center;margin-top:6px}
 .prow>span{flex:0 0 52px;font-size:13px;font-weight:700;color:#444;line-height:1.15}
 .prow .big{flex:1;gap:6px}
-.prow .big button{height:44px;font-size:16px;border-radius:10px;padding:0}
+.prow .big button{height:44px;font-size:16px;border-radius:10px;padding:0;line-height:1.1}
+.prow .big button small{display:block;font-size:11px;font-weight:400}
 .pfoot .two{margin-top:8px}
 .pfoot .two .btn,.pfoot .two .wbtn{padding:0;height:48px;font-size:16px}
 </style>
@@ -323,8 +326,8 @@ body.picking .f.np{opacity:.3}
 <div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">刈り取り・芽かき</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
 <div class="pfoot" id="pfoot" hidden>
   <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><span class="who" id="pWho"></span></div>
-  <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ</button></div></div>
-  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%</button><button type="button" data-v="50">50%</button><button type="button" data-v="80">80%</button><button type="button" data-v="100">100%</button></div></div>
+  <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
+  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%<small>（戻す）</small></button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="100">100%済</button></div></div>
   <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
@@ -615,13 +618,15 @@ body.picking .f.np{opacity:.3}
     for (var i = 0; i < (recs || []).length; i++) if (!recs[i].reserve && recs[i].progress) return recs[i].progress;
     return null;
   }
-  /** 直し12：刈った分のしま（上から）・数字の札・芽かきの印。入れた日から2日以上なら札を灰色＋日付 */
+  /** 直し12：刈った分のしま（上から）・数字の札・芽かきの印。入れた日から2日以上なら札を灰色＋日付
+   *  直し14：何もしていない状態（芽かきまだ・0%）は何も出さない。札は「50%済」「済」、芽かきは「芽済」 */
   function krHtml(k, base) {
-    if (!k || k.pct == null && k.mekaki == null) return { ov: '', lab: '', me: '' };
-    var day = String(k.at || '').slice(0, 10), stale = /^\d{4}-\d{2}-\d{2}$/.test(day) && dayNo(base) - dayNo(day) >= 2, p = Number(k.pct);
-    var ov = k.pct == null ? '' : p >= 100 ? '<i class="kr all"></i>' : p > 0 ? '<i class="kr" style="height:' + p + '%"></i>' : '';
-    var lab = k.pct == null ? '' : '<i class="pct' + (stale ? ' st' : '') + '">' + (p >= 100 ? '済' : p + '<span class="u">%</span>') + (stale ? '<small>' + md(day) + '</small>' : '') + '</i>';
-    var me = k.mekaki == null ? '' : k.mekaki ? '<i class="me y">芽</i>' : '<i class="me n"></i>';
+    var p = k && k.pct != null ? Number(k.pct) : 0, mek = !!(k && k.mekaki);
+    if (!(p > 0) && !mek) return { ov: '', lab: '', me: '' };
+    var day = String(k.at || '').slice(0, 10), stale = /^\d{4}-\d{2}-\d{2}$/.test(day) && dayNo(base) - dayNo(day) >= 2;
+    var ov = !(p > 0) ? '' : p >= 100 ? '<i class="kr all"></i>' : '<i class="kr" style="height:' + p + '%"></i>';
+    var lab = !(p > 0) ? '' : '<i class="pct' + (stale ? ' st' : '') + '">' + (p >= 100 ? '済' : p + '<span class="u">%済</span>') + (stale ? '<small>' + md(day) + '</small>' : '') + '</i>';
+    var me = mek ? '<i class="me y">芽済</i>' : '';
     return { ov: ov, lab: lab, me: me };
   }
   /** 部屋ごとの画面（森林公園は4棚ずつ） */
@@ -758,8 +763,9 @@ body.picking .f.np{opacity:.3}
       (anySk ? '<span><i class="ksw" style="background:#fff"></i>斜線＝栄（自社培養）</span>' : '') +
       (anyOld ? '<span><span class="old"></span>' + OLD_DAYS + '日超</span>' : '');
     // 直し12：進み具合の記録がある部屋だけ凡例を出す
-    var anyProg = d.faces.some(function (x) { return x.room === v.room.room && !x.reserve && x.progress; });
-    $('kleg').innerHTML = anyProg ? '<span><i class="s"></i>しま＝刈った分</span><span><i class="my">芽</i>芽かき済み</span><span><i class="mn"></i>芽かきまだ</span><span><b style="color:#9ca3af">灰色の数字</b>＝2日以上前に入れた値</span>' : '';
+    // 直し14：「まだ・0%」だけの面は何も出さないので、凡例も出さない
+    var anyProg = d.faces.some(function (x) { return x.room === v.room.room && !x.reserve && x.progress && (Number(x.progress.pct) > 0 || x.progress.mekaki); });
+    $('kleg').innerHTML = anyProg ? '<span><i class="s"></i>しま＝刈った分</span><span><i class="my">芽済</i>＝芽かき済み</span><span><b style="color:#9ca3af">灰色の数字</b>＝2日以上前に入れた値</span>' : '';
   }
   function goView(i) {
     var n = views(tanaOf(st.site)).length; if (i < 0 || i >= n) return;
