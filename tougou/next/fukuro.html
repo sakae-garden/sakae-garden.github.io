@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261204-12">
+<meta name="sg-build" content="fukuro-20261204-13">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -52,6 +52,8 @@
   - 直し12（指示 20261204-1806）：刈り取りの進み具合と芽かき（見本 案1 すりガラスの直した版）。棚の faces の progress { pct, mekaki, at, by } を
     面に重ねる（刈った分を上から白いしま・数字の札・100%は全面＋「済」・芽かきの印・入れた日から2日以上で札を灰色＋日付）。記録の無い面・予約・空には付けない。
     下の固定バーに「刈り取り・芽かき」→ tana.progress を順番待ちで送る。tana.add 等の応答には progress が無いので、番手の目印（記録の ID の並び）が同じ面は前の値を引き継ぐ
+  - 直し13（指示 20261204-2000）：刈り取り・芽かきの面は、小さな図ではなく、いつもの棚の画面を「選ぶ状態」にして選ぶ（日付・色が見えたまま）。
+    上の帯はタブに重ね、下のパネルは固定の高さで中身だけ替え、タップでは面の class だけ替える（直し12 は選んだ数の行が出たり伸びたりして下から出る画面の高さが変わり、棚の図がずれていた）
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -261,17 +263,35 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .big{display:flex;gap:8px}
 .big button{flex:1;height:56px;border-radius:12px;border:1.5px solid #ccc;font-size:18px;font-weight:700;background:#fff}
 .big .on{border:2.5px solid #2f5d3a;background:#e5f0e7;color:#14532d}
-.mini .c.cc{border:none;color:#222;font-weight:700;font-size:10px}
-.mini .c.cc.sel{background:#f2c46d;border:2px solid #b07d10}
-.whorow{display:flex;justify-content:space-between;align-items:center;margin:14px 0 10px;font-size:15px}
-.whorow b{font-size:17px}
-.note{font-size:12px;color:#777;margin:6px 0 10px}
-.nsel{font-size:14px;color:#14532d;font-weight:700;margin-top:6px}
+/* 直し13：刈り取り・芽かきは、いつもの棚の画面を「選ぶ状態」にして選ぶ。
+   タップで動くのは面の class だけ（枠とチェックは absolute で重ねる＝面の大きさ・並びは変わらない）。
+   上の帯はタブの上に重ね、下のパネルは固定の高さ（中身だけ変える）なので、棚の絵は1pxも動かない */
+.tabs{position:relative}
+.pband{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#fff7d6;color:#7a4b00;font-size:15px;font-weight:700;border-bottom:1px solid #e8d9a8}
+.pband[hidden]{display:none}
+body.picking .sites{opacity:.35;pointer-events:none}
+body.picking .spacer{height:250px}
+body.picking .f.np{opacity:.3}
+.f .pkx{display:none;position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 4px #1f6fd1,inset 0 0 0 5px #fff}
+.f .pkx::after{content:'✓';position:absolute;bottom:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#1f6fd1;color:#fff;font-size:11px;font-weight:700;line-height:16px;text-align:center;box-shadow:0 0 0 1.5px #fff}
+.f.pk .pkx{display:block}
+.pfoot{position:fixed;left:0;right:0;bottom:0;z-index:200;max-width:480px;margin:0 auto;box-sizing:border-box;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.2)}
+.pfoot[hidden]{display:none}
+.pfoot .pn{display:flex;gap:8px;align-items:baseline;height:22px;line-height:22px;font-size:14px;white-space:nowrap;overflow:hidden}
+.pfoot .pn b{font-size:18px}
+.pfoot .pn .fl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#555;font-size:12px}
+.pfoot .pn .who{color:#777;font-size:12px}
+.prow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.prow>span{flex:0 0 52px;font-size:13px;font-weight:700;color:#444;line-height:1.15}
+.prow .big{flex:1;gap:6px}
+.prow .big button{height:44px;font-size:16px;border-radius:10px;padding:0}
+.pfoot .two{margin-top:8px}
+.pfoot .two .btn,.pfoot .two .wbtn{padding:0;height:48px;font-size:16px}
 </style>
 </head>
 <body>
 <div class="top"><span>袋出し管理</span><div class="tr"><div class="sites off" id="siteSeg"><button type="button" data-s="yorii">寄居</button><button type="button" data-s="shinrin">森林公園</button></div><button type="button" class="rl" id="reload" aria-label="読み直す">↻</button></div></div>
-<div class="tabs" id="tabs"><button type="button" data-tab="shiire">仕入れ</button><button type="button" data-tab="tana">栽培舎</button><button type="button" data-tab="baiyou">培養舎</button></div>
+<div class="tabs" id="tabs"><button type="button" data-tab="shiire">仕入れ</button><button type="button" data-tab="tana">栽培舎</button><button type="button" data-tab="baiyou">培養舎</button><div class="pband" id="pband" hidden>刈り取り・芽かきを入れる面をタップ</div></div>
 
 <div class="panel" id="p_shiire" hidden>
   <div class="mon"><button type="button" id="prevMon" aria-label="前の月">‹</button><span id="monTitle"></span><button type="button" id="nextMon" aria-label="次の月">›</button></div>
@@ -301,6 +321,12 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   <div class="spacer"></div>
 </div>
 <div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">刈り取り・芽かき</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
+<div class="pfoot" id="pfoot" hidden>
+  <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><span class="who" id="pWho"></span></div>
+  <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ</button></div></div>
+  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%</button><button type="button" data-v="50">50%</button><button type="button" data-v="80">80%</button><button type="button" data-v="100">100%</button></div></div>
+  <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
+</div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
 
 <script src="js/common.js"></script>
@@ -634,6 +660,10 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   function faceHtml(room, name, recs, h, base, pm) {
     var g = groups(recs), sel = pm[name] ? ' pend' : '', pd = pm[name] ? '<i class="pd">⟳</i>' : '';
     var attr = ' data-face="' + name + '" style="height:' + h + 'px;';
+    if (st.pick) {   // 直し13：選ぶ状態。押せない面（空・予約）は薄く、選べる面には枠とチェックを重ねておく（選んだら .pk で出す）
+      if (!pickable(recs)) sel += ' np';
+      else { sel += st.pick.sel.indexOf(room + '|' + name) >= 0 ? ' pk' : ''; pd += '<i class="pkx"></i>'; }
+    }
     if (!g.length) return '<div class="f empty' + sel + '"' + attr + '">' + pd + '<s>空</s></div>';
     if (isResv(recs)) {   // 袋出し予約（予約の面にはほかの記録を足せない）
       return '<div class="f resv' + sel + '"' + attr + '">' + pd + (isSakae(recs) ? SK : '') + '<b>' + parts(g[0].date)[2] + '<small>日</small></b><s>' + g.reduce(function (s, x) { return s + x.count; }, 0) + '個</s></div>';
@@ -782,6 +812,7 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   $('pager').addEventListener('contextmenu', function (e) { e.preventDefault(); });
   function tapFace(name) {
     var v = curView(); if (!v || tanaWait() || sheets.length) return;
+    if (st.pick) { togglePick(v.room.room, name); return; }   // 直し13：選ぶ状態では選ぶ／外すだけ
     if (pendOf(st.site, v.room.room)[name]) {   // 送っている途中の面は、送り終えるまで開かない（直しの食い違いを防ぐ）
       waitTap = { site: st.site, room: v.room.room, face: name }; toast(WAIT_MSG, null, 0); return;
     }
@@ -812,7 +843,7 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
     if (ms !== 0) toastT = setTimeout(hideToast, ms || (undo ? 5000 : 1000));
   }
   /** 下から出る画面を開いている間は、知らせを上に出す（画面のボタンに重ねない） */
-  function placeToast() { $('toast').classList.toggle('up', sheets.length > 0); }
+  function placeToast() { $('toast').classList.toggle('up', sheets.length > 0 || !!st.pick); }
   function hideToast() { clearTimeout(toastT); $('toast').hidden = true; $('toastUndo').onclick = null; }
   // ---------------------------------------------------------------- 送る順番待ち（直し6）
   // 記録・保存・空にする等は、押したらすぐ画面を閉じて棚を書き換え、送るのは裏で1件ずつ順番に。順番待ちはスマホに覚え、
@@ -997,6 +1028,7 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   var sheets = [], histOn = false, skipPop = 0;
   window.addEventListener('popstate', function () {
     if (skipPop) { skipPop--; return; }
+    if (pickHist && !sheets.length) { pickHist = false; endPick(true); return; }   // 直し13：選ぶ状態はスマホの「戻る」でやめる
     if (!histOn) return;
     histOn = false;
     sheets.slice().forEach(function (o) { o.close(true); });
@@ -1291,68 +1323,80 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
   $('recBtn').onclick = function () { var v = curView(); if (v) openRecord(v.room, []); };
 
   /**
-   * 直し12：刈り取り・芽かき。① 面を選ぶ（複数・袋出し済みの面だけ）→ ② 芽かき 済み／まだ → ③ 0／50／80／100% → 記録する。
-   * ②③は片方だけでもよい（押した方をもう一度押すと外れる）。名前はログイン中の人。送り方は袋出しの記録と同じ順番待ち（tana.progress・opId つき）
+   * 直し13：刈り取り・芽かきは、いつもの棚の画面を「選ぶ状態」にして選ぶ（直し12 の小さな図の画面は外した）。
+   * 面のタップ＝選ぶ／もう一度で外す（袋出し済みの面だけ。空・予約は薄く押せない）。部屋を切り替えても選んだ面は残る。
+   * 下の固定パネルで 芽かき 済み／まだ・0／50／80／100%（片方だけでもよい。押した方をもう一度押すと外れる）→ 記録する。
+   * 部屋ごとに tana.progress を1件ずつ、袋出しの記録と同じ順番待ちで送る。拠点の切り替えは選ぶ状態の間は止める
    */
-  function openProg(room) {
-    var d = tanaOf(st.site), site = st.site, fm = faceMap(d, room.room);
-    var rec = { order: [], mekaki: null, pct: null };
-    var ok = function (f) { return !!(fm[f] && fm[f].length) && !isResv(fm[f]); };
-    var sh = sheet(esc('刈り取り・芽かき　' + room.room + 'の部屋'),
-      '<h3>① 面（タップで選ぶ・もう一度で外す）</h3><div class="mini" data-el="mini"></div><div class="nsel" data-el="nsel"></div>' +
-      '<h3>② 芽かき</h3><div class="big" data-el="mek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ</button></div>' +
-      '<h3>③ 刈り取りの進み具合</h3><div class="big" data-el="pct"><button type="button" data-v="0">0%</button><button type="button" data-v="50">50%</button><button type="button" data-v="80">80%</button><button type="button" data-v="100">100%</button></div>' +
-      '<div class="whorow"><span>入れる人</span><b>' + esc(me() || '（ログイン中の人）') + '</b></div>' +
-      '<div class="note">②と③は片方だけでも記録できます。面を空にして並べ直すと、進み具合は消えます。</div>' +
-      '<div class="err" data-el="err"></div><button type="button" class="btn" data-el="go" disabled>記録する</button>');
-    var mini = sh.q('[data-el="mini"]');
-    mini.innerHTML = room.shelves.map(function (s) {
-      var h = '<div class="sh"><div class="t">' + s + '</div>';
-      for (var k = room.depth; k >= 1; k--) {
-        h += '<div class="p">' + ['左', '右'].map(function (side) { return '<button type="button" class="c" data-f="' + s + '-' + side + k + '"></button>'; }).join('') + '</div>';
-      }
-      return h + '</div>';
-    }).join('');
-    function draw() {
-      Array.prototype.forEach.call(mini.querySelectorAll('button[data-f]'), function (b) {
-        var f = b.dataset.f, recs = fm[f], on = rec.order.indexOf(f) >= 0;
-        if (!recs || !recs.length) { b.className = 'c x'; b.innerHTML = ''; return; }
-        if (isResv(recs)) { b.className = 'c r'; b.innerHTML = ''; return; }
-        var g = groups(recs), k = progOf(recs);
-        b.className = 'c cc' + (on ? ' sel' : '');
-        b.style.background = on ? '' : g.length > 1 ? 'linear-gradient(to bottom right,' + colorOf(g[0].date) + ' 50%,' + colorOf(g[1].date) + ' 50%)' : colorOf(g[0].date);
-        b.innerHTML = '<span>' + (on ? '✓' : k && k.pct != null ? (Number(k.pct) >= 100 ? '済' : k.pct + '%') : '') + '</span>';
-      });
-      sh.q('[data-el="nsel"]').textContent = rec.order.length ? rec.order.length + '面を選択中：' + rec.order.join('・') : '';
-      Array.prototype.forEach.call(sh.q('[data-el="mek"]').children, function (b) { b.classList.toggle('on', b.dataset.v === rec.mekaki); });
-      Array.prototype.forEach.call(sh.q('[data-el="pct"]').children, function (b) { b.classList.toggle('on', Number(b.dataset.v) === rec.pct); });
-      sh.q('[data-el="go"]').disabled = !rec.order.length || rec.mekaki == null && rec.pct == null;
-    }
-    mini.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-f]'); if (!b || !ok(b.dataset.f)) return;
-      var i = rec.order.indexOf(b.dataset.f);
-      if (i >= 0) rec.order.splice(i, 1); else rec.order.push(b.dataset.f);
-      draw();
-    });
-    mini.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    sh.q('[data-el="mek"]').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      rec.mekaki = rec.mekaki === b.dataset.v ? null : b.dataset.v; draw();
-    };
-    sh.q('[data-el="pct"]').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      var n = Number(b.dataset.v); rec.pct = rec.pct === n ? null : n; draw();
-    };
-    sh.q('[data-el="go"]').onclick = function () {
-      if (this.disabled) return;
-      var faces = rec.order.slice(), q = { opId: newId(), site: site, room: room.room, faces: faces };
-      if (rec.mekaki != null) q.mekaki = rec.mekaki;
-      if (rec.pct != null) q.pct = rec.pct;
-      commit(sh, [mkOp(site, room.room, 'tana.progress', q, faces, { label: faces.join('・') + ' の刈り取り・芽かき' })], faces, '記録しました');
-    };
-    draw();
+  var pickHist = false;
+  function pickable(recs) { return !!(recs && recs.length) && !isResv(recs); }
+  function startPick() {
+    if (st.pick || tanaWait()) return;
+    st.pick = { site: st.site, sel: [], mekaki: null, pct: null };
+    document.body.classList.add('picking');
+    $('pband').hidden = false; $('foot').hidden = true; $('pfoot').hidden = false;
+    $('pWho').textContent = me() ? '入れる人 ' + me() : '';
+    if (!pickHist) { try { history.pushState({ sgPick: 1 }, ''); pickHist = true; } catch (e) { /* 戻るでやめられないだけ */ } }
+    placeToast(); renderTana(); drawPick();
   }
-  $('kariBtn').onclick = function () { var v = curView(); if (v) openProg(v.room); };
+  function endPick(fromPop) {
+    if (!st.pick) return;
+    st.pick = null;
+    document.body.classList.remove('picking');
+    $('pband').hidden = true; $('pfoot').hidden = true; $('foot').hidden = st.tab !== 'tana';
+    if (fromPop !== true && pickHist) { pickHist = false; skipPop++; history.back(); }
+    placeToast(); renderTana();
+  }
+  /** 選ぶ／外す。描き直さずに面の class だけ替える（面の位置・大きさを変えない） */
+  function togglePick(room, name) {
+    if (!pickable(recsOf(name))) return;
+    var k = room + '|' + name, i = st.pick.sel.indexOf(k);
+    if (i >= 0) st.pick.sel.splice(i, 1); else st.pick.sel.push(k);
+    var vw = $('pager').querySelectorAll('.view')[st.view], el = vw && vw.querySelector('.f[data-face="' + name + '"]');
+    if (el) el.classList.toggle('pk', i < 0);
+    drawPick();
+  }
+  /** 下のパネル（高さは固定。中身だけ替える） */
+  function drawPick() {
+    var p = st.pick; if (!p) return;
+    var rooms = {};
+    p.sel.forEach(function (k) { rooms[k.split('|')[0]] = 1; });
+    var many = Object.keys(rooms).length > 1;
+    $('pN').textContent = p.sel.length;
+    $('pList').textContent = p.sel.map(function (k) { var x = k.split('|'); return many ? x[0] + ':' + x[1] : x[1]; }).join('・');
+    Array.prototype.forEach.call($('pMek').children, function (b) { b.classList.toggle('on', b.dataset.v === p.mekaki); });
+    Array.prototype.forEach.call($('pPct').children, function (b) { b.classList.toggle('on', Number(b.dataset.v) === p.pct); });
+    $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null;
+  }
+  $('pMek').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b || !st.pick) return;
+    st.pick.mekaki = st.pick.mekaki === b.dataset.v ? null : b.dataset.v; drawPick();
+  };
+  $('pPct').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b || !st.pick) return;
+    var n = Number(b.dataset.v); st.pick.pct = st.pick.pct === n ? null : n; drawPick();
+  };
+  $('pStop').onclick = function () { endPick(); };
+  $('pGo').onclick = function () {
+    var p = st.pick; if (!p || this.disabled) return;
+    var d = tanaOf(p.site), by = {}, order = [];
+    p.sel.forEach(function (k) {   // 選んでいる間に空になった面は外す
+      var x = k.split('|'), r = x[0], f = x[1];
+      if (!pickable(faceMap(d, r)[f])) return;
+      if (!by[r]) { by[r] = []; order.push(r); }
+      by[r].push(f);
+    });
+    if (!order.length) { toast('選んだ面が空になっています'); return; }
+    var ops = order.map(function (r) {
+      var q = { opId: newId(), site: p.site, room: r, faces: by[r] };
+      if (p.mekaki != null) q.mekaki = p.mekaki;
+      if (p.pct != null) q.pct = p.pct;
+      return mkOp(p.site, r, 'tana.progress', q, by[r], { label: by[r].join('・') + ' の刈り取り・芽かき' });
+    });
+    var v = curView(), here = v && by[v.room.room] || [];
+    commit({ close: endPick }, ops, here, '記録しました');
+  };
+  $('kariBtn').onclick = function () { if (curView()) startPick(); };
 
   // ---------------------------------------------------------------- 培養舎（直し8）
   // 拠点ごとの仕入れ分（GAS Baiyou.gs。判断ボードの培養舎と同じ数）。届いた数に、順番待ちの操作（足す・直す・栄の袋出し）を重ねて出す
