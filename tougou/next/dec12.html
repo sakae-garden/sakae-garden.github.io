@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261206-1">
+<meta name="sg-build" content="dec12-20261206-2">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -12,7 +12,7 @@
           実績＝刈り取り記録（kari.list・寄居＋森林公園の合算）。1番で見込みと比べ、2番以降・傷は参考に出す
   - ヤオコー売上：見込み＝12月の需要の見込み 確定版24（13店の合計の袋数×標準の値段。198円は12/25から258円）
           実績＝日報の getDayData と同じ中身（Cloud Run の getRangeData で12/1〜昨日を1回で。エスマルシェの販売数_¥…）×値段。ヤオコーの店だけ。値段で商品をくくる
-  - 2026-12-06（杉さん依頼）：①ワカバウォークの修正（確定版26）②売上の実績はエスマルシェの売上金額（税抜）③自社培養の見込みは袋出し管理の「栄」の記録
+  - 2026-12-06（杉さん依頼）：①ワカバウォークの修正（確定版26）②売上の実績はエスマルシェの売上金額（税抜）③自社培養の見込みは袋出し管理の「栄」の記録 ④店ごとの納品の一番下に売上（袋数×値段・税抜）
   - 前日分は翌朝（5〜6時ごろ）に確定する。今日の分は途中なので出さない
   - 刈り取り記録は開くたび・アプリに戻ったとき（1分以上たっていれば）に読み直す。読み終えるまでは「読込中」。日付が変わっていたら開き直す（2026-12-04 指示 20261204-1625）
 -->
@@ -399,16 +399,18 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
   function n(v) { return v ? v.toLocaleString('ja-JP') : '<span class="wait">–</span>'; }
   function draw() {
     document.getElementById('chips').innerHTML = ST.map(function (s, i) { return '<button type="button" data-i="' + i + '" class="' + (i === cur ? 'on' : '') + '">' + s.s + '</button>'; }).join('');
-    var s = ST[cur], tot = [0, 0, 0, 0, 0, 0, 0];
+    var s = ST[cur], tot = [0, 0, 0, 0, 0, 0, 0], yen = [0, 0, 0, 0, 0, 0, 0];
     var rows = s.it.map(function (it) {
-      it.v.forEach(function (v, j) { tot[j] += v; });
+      var pr = parseInt(it.n, 10) || 0;   // 品名の頭の値段（258円・498円…。税抜）
+      it.v.forEach(function (v, j) { tot[j] += v; yen[j] += v * pr; });
       var sum = it.v.reduce(function (a, b) { return a + b; }, 0);
       var m = /^(\d+円)（(.*)）$/.exec(it.n); var lab = m ? m[1] + '<br><span class="sm">' + m[2].replace('C品・','') + '</span>' : it.n;
       return '<tr><td>' + lab + '</td>' + it.v.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td><b>' + n(sum) + '</b></td></tr>';
     }).join('');
     var all = tot.reduce(function (a, b) { return a + b; }, 0);
     document.getElementById('stT').innerHTML = '<thead><tr><th>商品</th>' + DAYS.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '<th>計</th></tr></thead><tbody>' + rows +
-      '<tr class="tot"><td>合計</td>' + tot.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td>' + n(all) + '</td></tr></tbody>';
+      '<tr class="tot"><td>合計</td>' + tot.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td>' + n(all) + '</td></tr>' +
+      '<tr class="tot"><td>売上<br><span class="sm">税抜・円</span></td>' + yen.map(function (v) { return '<td>' + n(v) + '</td>'; }).join('') + '<td>' + n(yen.reduce(function (a, b) { return a + b; }, 0)) + '</td></tr></tbody>';
   }
   document.getElementById('chips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; cur = +b.dataset.i; draw(); });
   function show(t) {
