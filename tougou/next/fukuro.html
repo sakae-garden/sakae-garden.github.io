@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261204-15">
+<meta name="sg-build" content="fukuro-20261208-16">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -57,6 +57,9 @@
   - 直し14（指示 20261204-2155）：表示だけ。何もしていない状態（芽かきまだ・0%・記録なし）は何も出さない（点線の丸は廃止）。
     芽かき済みは右上に「芽済」、刈り取りの札は「50%済」「80%済」（100%は全面しま＋「済」のまま）。入れる画面のボタンは「まだ（戻す）」「0%（戻す）」「50%済」…。記録の形は変えない
   直し15（2026-12-04 指示 2220）：芽かき済みの印は右上の「済」1文字だけ。刈り取り100%の札は「100%済」（50%済・80%済とそろえる）
+  直し16（2026-12-08 杉さん 01:21 見本OK。設計 v1「棚の状況と浸水記録」A）：面の記録に番手（1番・休養・2番・3番）。tana.add ban（'休'／'2'／'3'。1番は送らない＝今までの記録は1番）。
+    記録の画面の一番上で番手を選ぶと1面の個数が決まる（寄居 左右42・真ん中 1番42／休養以降68、森林公園 1番36／休養以降42）。1面の個数を選ぶ欄はなくした。
+    菌床（月夜野／栄）と袋出し予約は1番のときだけ。棚の面の左上に札（休＝灰・2番＝紺・3番＝紫、印なし＝1番）と凡例。GAS の tana.add／tana.list が ban を持つことが前提
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -132,6 +135,13 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .tleg{display:flex;gap:10px;padding:4px 14px;font-size:13px;flex-wrap:wrap}
 .tleg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:3px}
 .tleg .old{display:inline-block;width:9px;height:9px;border-radius:50%;background:#222;margin-right:3px;vertical-align:1px}
+/* 直し16：番手の札 */
+.bn{position:absolute;top:2px;left:2px;z-index:2;font-size:10px;font-weight:700;font-style:normal;color:#fff;border-radius:4px;padding:0 4px;line-height:15px;white-space:nowrap}
+.bn.k{background:#6b7280}.bn.n2{background:#1e3a8a}.bn.n3{background:#7e22ce}
+.f.hb{padding-top:16px}
+.sheet [hidden]{display:none!important}
+.tleg i.bn{position:static;display:inline-block;width:auto;height:auto;margin-right:3px;font-size:11px;vertical-align:1px}
+.banrow{font-size:13px;color:#777;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:400;display:flex;gap:14px;align-items:center;max-width:calc(100% - 24px);background:#333;color:#fff;border-radius:12px;padding:12px 16px;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 .toast.up{top:calc(env(safe-area-inset-top) + 56px);bottom:auto}
 .toast[hidden]{display:none}
@@ -653,6 +663,16 @@ body.picking .f.np{opacity:.3}
   function isResv(recs) { return (recs || []).some(function (x) { return x.reserve; }); }
   function isSakae(recs) { return (recs || []).some(function (x) { return x.kinsho === SAKAE; }); }
   var SK = '<i class="sk">栄</i>';
+  /** 直し16：番手（記録の ban。無ければ1番）。面の札は一番古い記録の番手 */
+  var BAN = { '休': ['k', '休'], '2': ['n2', '2番'], '3': ['n3', '3番'] };
+  function banOf(recs) { var x = (recs || []).filter(function (r) { return !r.reserve; })[0]; return x && BAN[x.ban] ? x.ban : '1'; }
+  function banHtml(b) { return BAN[b] ? '<i class="bn ' + BAN[b][0] + '">' + BAN[b][1] + '</i>' : ''; }
+  /** 番手で決まる1面の個数 */
+  function perFor(room, ban) {
+    if (st.site === 'shinrin') return ban === '1' ? 36 : 42;
+    if (room.room === '真ん中') return ban === '1' ? 42 : 68;
+    return 42;
+  }
   /** 直し9：並べた日＋菌床ごとにまとめる [{ date, sk, count }]。同じ日でも月夜野と栄は別（同じ日なら月夜野が先） */
   function groups(recs) {
     var o = [], at = {};
@@ -684,8 +704,9 @@ body.picking .f.np{opacity:.3}
     // 「栄」の札は栄の側の角に（右下。栄が左上の半分だけなら左上）
     var sk = !hk ? '' : g.length > 1 && g[0].sk && !g[1].sk ? SK.replace('"sk"', '"sk tl"') : SK;
     var k = krHtml(progOf(recs), base);   // 直し12
+    var bh = banHtml(banOf(recs)), hb = bh ? ' hb' : '';   // 直し16
     if (g.length === 1) {
-      return '<div class="f' + hk + sel + '"' + attr + 'background:' + colorOf(g[0].date) + '">' + kz + k.ov + pd + old + sk + k.me +
+      return '<div class="f' + hk + hb + sel + '"' + attr + 'background:' + colorOf(g[0].date) + '">' + kz + k.ov + pd + old + sk + k.me + bh +
         '<b>' + parts(g[0].date)[2] + '<small>日</small></b><s>' + g[0].count + '個</s>' + k.lab + '</div>';
     }
     // 斜めの2色は角から角へ（to bottom right）。栄の斜線の半分（clip-path）と境目をそろえる
@@ -701,7 +722,7 @@ body.picking .f.np{opacity:.3}
       top = '<b>' + parts(g[0].date)[2] + '他</b>';
       cnt = '<s>' + g.reduce(function (s, x) { return s + x.count; }, 0) + '個</s>';
     }
-    return '<div class="f mix' + hk + sel + '"' + attr + 'background:' + bg + '">' + kz + k.ov + pd + old + sk + k.me + top + cnt + k.lab + '</div>';
+    return '<div class="f mix' + hk + hb + sel + '"' + attr + 'background:' + bg + '">' + kz + k.ov + pd + old + sk + k.me + bh + top + cnt + k.lab + '</div>';
   }
   function shelfHtml(r, s, fm, base, pm) {
     var h = Math.min(92, Math.floor(400 / r.depth) - 2);
@@ -756,18 +777,20 @@ body.picking .f.np{opacity:.3}
       (v.sub > 0 ? '<button type="button" class="l" data-go="-1">‹ ' + esc(span(vs[st.view - 1])) + '</button>' : '<span style="min-width:72px"></span>') +
       '<span class="dots">' + dots + '</span>' +
       (v.sub < v.subs - 1 ? '<button type="button" class="r" data-go="1">' + esc(span(vs[st.view + 1])) + ' ›</button>' : '<span style="min-width:72px"></span>') : '';
-    var dates = {}, anyOld = false, anyResv = false, anySk = false, base = d.today || today;
+    var dates = {}, anyOld = false, anyResv = false, anySk = false, bans = {}, base = d.today || today;
     d.faces.forEach(function (x) {
       if (x.room !== v.room.room) return;
       if (x.kinsho === SAKAE) anySk = true;
       if (x.reserve) { anyResv = true; return; }
       dates[x.date] = 1;
+      if (BAN[x.ban]) bans[x.ban] = 1;
       if (dayNo(base) - dayNo(x.date) > OLD_DAYS) anyOld = true;
     });
     $('tleg').innerHTML = Object.keys(dates).sort().map(function (x) { return '<span><i style="background:' + colorOf(x) + '"></i>' + md(x) + '</span>'; }).join('') +
       (anyResv ? '<span><i style="background:#d9443f"></i>予約</span>' : '') +
       (anySk ? '<span><i class="ksw" style="background:#fff"></i>斜線＝栄（自社培養）</span>' : '') +
-      (anyOld ? '<span><span class="old"></span>' + OLD_DAYS + '日超</span>' : '');
+      (anyOld ? '<span><span class="old"></span>' + OLD_DAYS + '日超</span>' : '') +
+      (Object.keys(bans).length ? ['休', '2', '3'].filter(function (b) { return bans[b]; }).map(function (b) { return '<span>' + banHtml(b) + (b === '休' ? '休養' : '') + '</span>'; }).join('') + '<span style="color:#777">札なし＝1番</span>' : '');
     // 直し12：進み具合の記録がある部屋だけ凡例を出す
     // 直し14：「まだ・0%」だけの面は何も出さないので、凡例も出さない
     var anyProg = d.faces.some(function (x) { return x.room === v.room.room && !x.reserve && x.progress && (Number(x.progress.pct) > 0 || x.progress.mekaki); });
@@ -883,6 +906,7 @@ body.picking .f.np{opacity:.3}
           var x = { id: p.opId + '-' + (j + 1), room: o.room, face: f.face, date: p.date, count: f.count, surname: o.who, at: o.at };
           if (p.reserve) x.reserve = true;
           if (p.kinsho) x.kinsho = p.kinsho;
+          if (p.ban) x.ban = p.ban;
           return x;
         }));
       case 'tana.clear': return faces.filter(function (x) { return !here(x); });
@@ -981,8 +1005,8 @@ body.picking .f.np{opacity:.3}
   function addBack(recs, resv) {
     var by = {};
     recs.forEach(function (x) {   // 直し8：菌床（栄）と keep（空にした記録＝培養舎に戻していない）が違えば別の tana.add
-      var key = x.date + '|' + (x.kinsho || '') + '|' + (x.keep ? 1 : 0);
-      var g = by[key] = by[key] || { opId: newId(), date: x.date, kinsho: x.kinsho || '', keep: !!x.keep, faces: {} };
+      var key = x.date + '|' + (x.kinsho || '') + '|' + (x.keep ? 1 : 0) + '|' + (BAN[x.ban] ? x.ban : '1');
+      var g = by[key] = by[key] || { opId: newId(), date: x.date, kinsho: x.kinsho || '', keep: !!x.keep, ban: BAN[x.ban] ? x.ban : '', faces: {} };
       g.faces[x.face] = (g.faces[x.face] || 0) + (Number(x.count) || 0);
     });
     return Object.keys(by).sort().map(function (k) {
@@ -990,6 +1014,7 @@ body.picking .f.np{opacity:.3}
       if (resv) q.reserve = true;
       if (g.kinsho) q.kinsho = g.kinsho;
       if (g.kinsho && g.keep) q.keep = true;
+      if (g.ban) q.ban = g.ban;
       return q;
     });
   }
@@ -1170,34 +1195,38 @@ body.picking .f.np{opacity:.3}
   function openRecord(room, preset) {
     var d = tanaOf(st.site), site = st.site;
     var base = (d && d.today) || today, fm = faceMap(d, room.room);
-    var rec = { opId: newId(), resv: false, date: base, picked: false, per: room.per, order: [], total: 0, kinsho: '' };   // kinsho ''＝月夜野（初期値）／'栄'
+    var rec = { opId: newId(), resv: false, date: base, picked: false, ban: '1', per: perFor(room, '1'), order: [], total: 0, kinsho: '' };   // kinsho ''＝月夜野（初期値）／'栄'
     var used = function (f) { return (fm[f] || []).reduce(function (t, x) { return t + (Number(x.count) || 0); }, 0); };
     var full = function (f) { return !!(fm[f] && fm[f].length); };
     var extra = {};   // 追加から開いた面
     (preset || []).forEach(function (f) { if (full(f) && !isResv(fm[f])) extra[f] = true; });
-    function canPick(f) { return !isResv(fm[f]) && (!full(f) || !rec.resv && (extra[f] || used(f) < rec.per)); }
+    function canPick(f) { return !isResv(fm[f]) && (!full(f) || !rec.resv && banOf(fm[f]) === rec.ban && (extra[f] || used(f) < rec.per)); }   // 直し16：番手の違う面には足さない
     function capOf(f) { return full(f) ? Math.max(1, rec.per - used(f)) : rec.per; }
     function firstDay() { return rec.resv ? addDays(base, 1) : base; }
     (preset || []).forEach(function (f) { if (canPick(f) && rec.order.indexOf(f) < 0) rec.order.push(f); });
     var sh = sheet('',
-      // 1面の個数を選ぶ部屋（寄居の真ん中）だけ、上の方に「1面 42｜68」
-      (room.choices.length > 1 ? '<div class="perrow"><span>1面</span><div class="pills" data-el="per"></div></div>' : '') +
+      // 直し16：番手（一番上）。1面の個数は番手で決まる（選ぶ欄はなくした）
+      '<h3>番手</h3><div class="pills" data-el="ban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button></div>' +
+      '<div class="banrow" data-el="per"></div>' +
       '<div class="pills" data-el="mode" style="margin-top:12px"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">袋出し予約</button></div>' +
-      '<h3>① 菌床</h3><div class="pills" data-el="kin"><button type="button" data-k="">月夜野（完熟）</button><button type="button" data-k="栄">栄（自社培養）</button></div>' +
+      '<h3 data-el="kh">① 菌床</h3><div class="pills" data-el="kin"><button type="button" data-k="">月夜野（完熟）</button><button type="button" data-k="栄">栄（自社培養）</button></div>' +
       '<div class="kleft" data-el="kleft"></div>' +
       '<h3 data-el="dh"></h3><div class="pills" data-el="dates"><button type="button" data-m="first"></button>' +
       '<span class="dpick"><button type="button" data-m="pick" tabindex="-1"></button><input type="date" data-el="pick" aria-label="日付を選ぶ"></span></div>' +
-      '<h3>③ 置いた面（タップで選ぶ・もう一度で外す）</h3><div class="mini" data-el="mini"></div>' +
+      '<h3 data-el="fh">③ 置いた面（タップで選ぶ・もう一度で外す）</h3><div class="mini" data-el="mini"></div>' +
       '<div class="tot"><span data-el="n"></span><span>合計<input type="text" inputmode="numeric" autocomplete="off" data-el="total">個</span></div>' +
       '<div class="err" data-el="err"></div><button type="button" class="btn" data-el="go">記録する</button>');
     var pick = sh.q('[data-el="pick"]'), mini = sh.q('[data-el="mini"]'), totIn = sh.q('[data-el="total"]');
     function drawMode() {
-      sh.q('[data-el="ttl"]').textContent = (rec.resv ? '袋出しを予約' : '袋出しを記録') + '　' + room.room + 'の部屋';   // 拠点は右上に出ている（見本どおり）
+      sh.q('[data-el="ttl"]').textContent = (rec.ban !== '1' ? '記録する' : rec.resv ? '袋出しを予約' : '袋出しを記録') + '　' + room.room + 'の部屋';
+      var one = rec.ban === '1';   // 直し16：袋出し予約・菌床は1番のときだけ
+      sh.q('[data-el="fh"]').textContent = (one ? '③ ' : '') + '置いた面（タップで選ぶ・もう一度で外す）';
+      sh.q('[data-el="mode"]').hidden = !one; sh.q('[data-el="kh"]').hidden = !one; sh.q('[data-el="kin"]').hidden = !one; sh.q('[data-el="kleft"]').hidden = !one;   // 拠点は右上に出ている（見本どおり）
       Array.prototype.forEach.call(sh.q('[data-el="mode"]').children, function (b) {
         var on = (b.dataset.m === 'resv') === rec.resv;
         b.classList.toggle('on', on); b.classList.toggle('rv', on && rec.resv);
       });
-      sh.q('[data-el="dh"]').textContent = rec.resv ? '② 袋出しする日' : '② 並べた日';
+      sh.q('[data-el="dh"]').textContent = rec.resv ? '② 袋出しする日' : (one ? '② 並べた日' : '並べた日');
       drawKin();
     }
     /** ① 菌床：栄なら培養舎の残りを添える（済みは一番古い仕入れ分から減らす・予約は済みにしたときに減らす） */
@@ -1246,15 +1275,16 @@ body.picking .f.np{opacity:.3}
       rec.date = v; rec.picked = v !== firstDay();
       drawDates(); drawTot();
     };
-    function drawPer() {
-      var el = sh.q('[data-el="per"]'); if (!el) return;
-      el.innerHTML = room.choices.map(function (n) { return '<button type="button" data-n="' + n + '" class="' + (n === rec.per ? 'on' : '') + '">' + n + '</button>'; }).join('');
+    function drawPer() {   // 直し16：番手のボタンと「1面 ○個」
+      Array.prototype.forEach.call(sh.q('[data-el="ban"]').children, function (b) { b.classList.toggle('on', b.dataset.b === rec.ban); });
+      sh.q('[data-el="per"]').textContent = '1面 ' + rec.per + '個';
     }
-    if (sh.q('[data-el="per"]')) sh.q('[data-el="per"]').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      rec.per = Number(b.dataset.n);
-      rec.order = rec.order.filter(canPick);   // 1面の個数を減らすと満杯になる面は外れる
-      drawPer(); resetTotal();
+    sh.q('[data-el="ban"]').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b || b.dataset.b === rec.ban) return;
+      rec.ban = b.dataset.b; rec.per = perFor(room, rec.ban);
+      if (rec.ban !== '1') { rec.resv = false; rec.kinsho = ''; rec.date = firstDay(); rec.picked = false; }
+      rec.order = rec.order.filter(canPick);   // 1面の個数が減って満杯になる面は外れる
+      drawMode(); drawDates(); drawPer(); drawMini(); resetTotal();
     };
     /** 面ごとの個数：選んだ順に1面の個数ずつ埋め、端数（足りない分・余る分）は最後の面 */
     function split() {
@@ -1328,6 +1358,7 @@ body.picking .f.np{opacity:.3}
                 faces: faces.map(function (f) { return { face: f, count: cnt[f] }; }) };
       if (resv) q.reserve = true;
       if (rec.kinsho) q.kinsho = rec.kinsho;
+      if (rec.ban !== '1') q.ban = rec.ban;   // 直し16
       commit(sh, [mkOp(site, room.room, 'tana.add', q, faces)], faces, resv ? '予約しました' : '記録しました');
     };
     drawMode(); drawDates(); drawPer(); resetTotal();
