@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261208-16">
+<meta name="sg-build" content="fukuro-20261208-17">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -57,6 +57,7 @@
   - 直し14（指示 20261204-2155）：表示だけ。何もしていない状態（芽かきまだ・0%・記録なし）は何も出さない（点線の丸は廃止）。
     芽かき済みは右上に「芽済」、刈り取りの札は「50%済」「80%済」（100%は全面しま＋「済」のまま）。入れる画面のボタンは「まだ（戻す）」「0%（戻す）」「50%済」…。記録の形は変えない
   直し15（2026-12-04 指示 2220）：芽かき済みの印は右上の「済」1文字だけ。刈り取り100%の札は「100%済」（50%済・80%済とそろえる）
+  直し17（2026-12-08 杉さん 01:28 本番OK・棚卸し用）：埋まっている面の「直す」画面に番手のボタン。変えると面の記録（予約を除く）に tana.edit ban（1番は ''）を送る。
   直し16（2026-12-08 杉さん 01:21 見本OK。設計 v1「棚の状況と浸水記録」A）：面の記録に番手（1番・休養・2番・3番）。tana.add ban（'休'／'2'／'3'。1番は送らない＝今までの記録は1番）。
     記録の画面の一番上で番手を選ぶと1面の個数が決まる（寄居 左右42・真ん中 1番42／休養以降68、森林公園 1番36／休養以降42）。1面の個数を選ぶ欄はなくした。
     菌床（月夜野／栄）と袋出し予約は1番のときだけ。棚の面の左上に札（休＝灰・2番＝紺・3番＝紫、印なし＝1番）と凡例。GAS の tana.add／tana.list が ban を持つことが前提
@@ -911,7 +912,7 @@ body.picking .f.np{opacity:.3}
         }));
       case 'tana.clear': return faces.filter(function (x) { return !here(x); });
       case 'tana.void': return faces.filter(function (x) { return x.id !== p.id; });
-      case 'tana.edit': return faces.map(function (x) { return x.id === p.id ? Object.assign({}, x, { date: p.date, count: p.count }) : x; });
+      case 'tana.edit': return faces.map(function (x) { if (x.id !== p.id) return x; var y = Object.assign({}, x, { date: p.date, count: p.count }); if ('ban' in p) { if (p.ban) y.ban = p.ban; else delete y.ban; } return y; });   // 直し17：ban も
       case 'tana.cancel': return faces.filter(function (x) { return !(here(x) && x.reserve); });
       case 'tana.done': return faces.map(function (x) {
         if (!(here(x) && x.reserve)) return x;
@@ -1102,7 +1103,9 @@ body.picking .f.np{opacity:.3}
    */
   function openFace(room, name, recs) {
     var d = tanaOf(st.site), site = st.site, base = (d && d.today) || today;
+    var hasRec = recs.some(function (x) { return !x.reserve; }), ban0 = banOf(recs), ban = ban0;   // 直し17：面の番手を直す（棚卸し用）
     var sh = sheet(esc(siteRoom(room)) + '　' + esc(name),
+      (hasRec ? '<h3>番手</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button></div>' : '') +
       '<div style="margin-top:4px">' + recs.map(function (x, i) {
         return '<div class="erow" data-i="' + i + '"><div class="eh"><span><i' + (x.kinsho === SAKAE ? ' class="ksw"' : '') + ' style="background:' + colorOf(x.date) + '"></i>並べた日' + (x.kinsho === SAKAE ? SK : '') + '</span><span class="who">' + esc(x.surname || '') + '</span></div>' +
           '<div class="ein"><span class="dpick"><button type="button" class="dbox" tabindex="-1" data-el="dl">' + md(x.date) + '</button>' +
@@ -1124,7 +1127,11 @@ body.picking .f.np{opacity:.3}
         var v = val(i);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || v.date > base || v.date < addDays(base, -120)) bad = '並べた日は今日から120日前までにしてください';
         else if (!(v.count >= 1 && v.count <= 200 && v.count === Math.floor(v.count))) bad = '個数は1〜200の整数で入れてください';
-        else if (v.date !== x.date || v.count !== Number(x.count)) out.push({ id: x.id, date: v.date, count: v.count });
+        else if (v.date !== x.date || v.count !== Number(x.count) || (!x.reserve && ban !== ban0)) {
+          var o = { id: x.id, date: v.date, count: v.count };
+          if (!x.reserve && ban !== ban0) o.ban = ban === '1' ? '' : ban;
+          out.push(o);
+        }
       });
       return { list: out, bad: bad };
     }
@@ -1134,7 +1141,11 @@ body.picking .f.np{opacity:.3}
       sh.q('[data-el="sum"]').textContent = recs.reduce(function (s, x, i) { return s + (Number(val(i).count) || 0); }, 0) + '個';
       sh.q('[data-el="err"]').textContent = c.bad;
       sh.q('[data-el="save"]').disabled = !!c.bad || !c.list.length;
+      var fb = sh.q('[data-el="fban"]');
+      if (fb) Array.prototype.forEach.call(fb.children, function (b) { b.classList.toggle('on', b.dataset.b === ban); });
     }
+    var fbEl = sh.q('[data-el="fban"]');
+    if (fbEl) fbEl.onclick = function (e) { var b = e.target.closest('button[data-b]'); if (!b) return; ban = b.dataset.b; draw(); };
     rows.forEach(function (r) {
       Array.prototype.forEach.call(r.querySelectorAll('input'), function (el) { el.addEventListener('input', draw); el.addEventListener('change', draw); });
       r.querySelector('[data-k="count"]').addEventListener('focus', function () { try { this.select(); } catch (er) { /* 無視 */ } });
@@ -1142,7 +1153,7 @@ body.picking .f.np{opacity:.3}
     sh.q('[data-el="save"]').onclick = function () {
       var c = changes(); if (c.bad || !c.list.length) return;
       // 1行ずつ送る（同じ値で送り直しても二重にならない）
-      commit(sh, c.list.map(function (x) { return mkOp(site, room.room, 'tana.edit', { id: x.id, date: x.date, count: x.count }, [name]); }), [name], '保存しました');
+      commit(sh, c.list.map(function (x) { return mkOp(site, room.room, 'tana.edit', 'ban' in x ? { id: x.id, date: x.date, count: x.count, ban: x.ban } : { id: x.id, date: x.date, count: x.count }, [name]); }), [name], '保存しました');
     };
     // 空にするは確認を出さず、下に5秒「元に戻す」を出す
     function empty(targets, msg) {
