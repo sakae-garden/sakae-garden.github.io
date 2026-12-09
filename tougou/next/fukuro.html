@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261209-18">
+<meta name="sg-build" content="fukuro-20261209-19">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -63,6 +63,8 @@
     菌床（月夜野／栄）と袋出し予約は1番のときだけ。棚の面の左上に札（休＝灰・2番＝紺・3番＝紫、印なし＝1番）と凡例。GAS の tana.add／tana.list が ban を持つことが前提
   直し18（2026-12-09 指示 2105）：栽培舎の部屋の切り替えの下に芽かき予定のお知らせ（今日の芽かき・遅れ）。芽かきの日は並べた日の4日後（月夜野）・5日後（栄）。
     拠点の全部屋・1番の記録ごと・芽かき済みの面と予約は除く。項目を押すとその面の部屋へ移り、面を数秒光らせる。画面で計算するだけ（GAS・Cloud Run は変えない）
+  直し19（2026-12-09 指示 2230）：押した項目は「選んだ状態」（オレンジの枠を解除まで残す。同じ項目／×で解除）。部屋・4棚ずつの画面・拠点の切り替えに該当する面の数。
+    もう一方の拠点の棚も Cloud Run tanaList で裏で読み、今日／遅れの芽かきがあれば拠点のボタンに赤い点（読めなければ出さない）
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -319,9 +321,19 @@ body.picking .f.np{opacity:.3}
 .mkr button b{font-size:15px;margin-left:4px}
 .mkr.late>span{color:#b91c1c}
 .mkr.late button{background:#fde2e2;color:#b91c1c}
-/* 押した項目の面を数秒目立たせる（重ねるだけ＝面の大きさ・並びは変えない） */
-.f.mkhl::after{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 4px #ea580c,inset 0 0 0 6px #fff;animation:mkhl .45s ease-in-out 0s 7 alternate}
+/* 押した項目の面に枠（重ねるだけ＝面の大きさ・並びは変えない）。直し19：解除するまで残す。押した直後だけ点滅（.mkbl） */
+.f.mkhl::after{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 4px #ea580c,inset 0 0 0 6px #fff}
+.f.mkhl.mkbl::after{animation:mkhl .45s ease-in-out 0s 7 alternate}
 @keyframes mkhl{from{opacity:1}to{opacity:.3}}
+/* 直し19：選んだ項目・件数の印（切り替えのボタンの高さは変えない） */
+.mkr button.on{background:#ea580c;color:#fff}
+.mkr button .x{display:inline-block;margin-left:6px;font-weight:700}
+.seg button .mkc,.pg button .mkc{font-size:12px;line-height:1;font-weight:700;color:#ea580c;margin-left:3px}
+.seg .on .mkc{color:#fed7aa}
+.pg .dots i{font-style:normal;color:#ea580c}
+.sites button{position:relative}
+.sites button .mkc{position:absolute;top:-7px;right:-5px;z-index:3;min-width:8px;height:16px;padding:0 4px;border-radius:8px;background:#ea580c;color:#fff;font-size:11px;line-height:16px;font-weight:700;box-shadow:0 0 0 1.5px #fff;pointer-events:none;white-space:nowrap}
+.sites button .mkc.dot{min-width:0;width:10px;height:10px;padding:0;top:-3px;right:-3px;background:#dc2626}
 </style>
 </head>
 <body>
@@ -407,7 +419,8 @@ body.picking .f.np{opacity:.3}
     site: lsGet(LS.site) === 'shinrin' ? 'shinrin' : 'yorii',
     tab: ['shiire', 'baiyou'].indexOf(lsGet(LS.tab)) >= 0 ? lsGet(LS.tab) : 'tana',
     calYm: today.slice(0, 7), calSel: today, nyuka: {}, nyukaAt: {}, calBusy: {},
-    tana: {}, tanaBusy: {}, view: 0, bai: {}, baiBusy: {}
+    tana: {}, tanaBusy: {}, view: 0, bai: {}, baiBusy: {},
+    mkSel: null, mkSet: {}, readOk: {}   // 直し19：選んだ芽かき予定 { date, sk }・その面・拠点ごとに今回読めた時刻
   };
   /** GAS を呼ぶ（成功した時刻を覚え、ログインが切れていそうかの目安にする） */
   function gas(action, params) {
@@ -451,6 +464,8 @@ body.picking .f.np{opacity:.3}
     st.site = s; lsPut(LS.site, s);
     drawSites();
     st.view = 0;   // 部屋は「左」に戻す
+    if (st.mkSel) { var fv = firstMkView(s); if (fv >= 0) st.view = fv; }   // 直し19：芽かき予定を選んでいる間は、該当する面の一番手前の部屋へ
+    drawSiteMarks();
     if (st.tab === 'tana') { renderTana(); loadTana(s); }
     if (st.tab === 'baiyou') { renderBaiyou(); loadBaiyou(s); }
   }
@@ -604,11 +619,16 @@ body.picking .f.np{opacity:.3}
       setTana(site, fresh || !b ? res : Object.assign({}, res, { faces: b.faces }));
       if (fresh && res.baiyou) setBai(site, res.baiyou);   // GAS に切り替えたときは棚と一緒に培養舎の残りも届く
       else if (!res.baiyou && !st.baiBusy[site]) loadBaiyou(site);   // Cloud Run には無いので裏で読む（棚の表示は待たない）
+      st.readOk[site] = Date.now();
       $('tanaMsg').textContent = '';
       if (manual && st.site === site && st.tab === 'tana') toast('最新にしました');
     }, function (err) {
       if (st.site === site) $('tanaMsg').textContent = readErr(err);
-    }).then(function () { st.tanaBusy[site]--; drawTanaLoad(); });
+    }).then(function () {
+      st.tanaBusy[site]--; drawTanaLoad();
+      if (st.site === site && st.tab === 'tana') loadOther(manual);   // 直し19：今の拠点を読み終えてから、もう一方の拠点を裏で
+      drawSiteMarks();
+    });
   }
   function setTana(site, res) {
     var d = { rooms: res.rooms || [], faces: res.faces || [], today: res.today || today };
@@ -708,7 +728,7 @@ body.picking .f.np{opacity:.3}
   }
   function faceHtml(room, name, recs, h, base, pm) {
     var g = groups(recs), sel = pm[name] ? ' pend' : '', pd = pm[name] ? '<i class="pd">⟳</i>' : '';
-    if (st.hl && Date.now() < st.hl.until && st.hl.keys.indexOf(room + '|' + name) >= 0) sel += ' mkhl';   // 芽かき予定の項目を押した面（描き直しても数秒は残す）
+    if (st.mkSet && st.mkSet[room + '|' + name]) sel += ' mkhl';   // 芽かき予定の選んだ項目の面（直し19：解除するまで残す）
     var attr = ' data-face="' + name + '" style="height:' + h + 'px;';
     if (st.pick) {   // 直し13：選ぶ状態。押せない面（空・予約）は薄く、選べる面には枠とチェックを重ねておく（選んだら .pk で出す）
       if (!pickable(recs)) sel += ' np';
@@ -774,7 +794,11 @@ body.picking .f.np{opacity:.3}
     var vs = views(d), base = d.today || today;
     setColors(d);
     if (st.view >= vs.length) st.view = 0;
-    $('roomSeg').innerHTML = d.rooms.map(function (r) { return '<button type="button" data-room="' + esc(r.room) + '">' + esc(r.room) + '</button>'; }).join('');
+    st.mkSet = {}; mkFaces(st.site).forEach(function (k) { st.mkSet[k] = 1; });
+    var rc = {}; Object.keys(st.mkSet).forEach(function (k) { var r = k.slice(0, k.indexOf('|')); rc[r] = (rc[r] || 0) + 1; });
+    $('roomSeg').innerHTML = d.rooms.map(function (r) {
+      return '<button type="button" data-room="' + esc(r.room) + '">' + esc(r.room) + (rc[r.room] ? '<span class="mkc">●' + rc[r.room] + '面</span>' : '') + '</button>';
+    }).join('');
     pager.innerHTML = vs.map(function (v) {
       var fm = faceMap(d, v.room.room), pm = pendOf(st.site, v.room.room);
       return '<div class="view"><div class="map">' + v.shelves.map(function (s) { return shelfHtml(v.room, s, fm, base, pm); }).join('') +
@@ -792,12 +816,15 @@ body.picking .f.np{opacity:.3}
     $('tanaSum').innerHTML = '<span>空き <b>' + num(s.free) + '</b> / ' + num(s.cap) + '</span><span>' + s.empty + '面空き</span>';
     // 森林公園の4棚ずつ：続きがある側に「‹ A〜D」「E〜H ›」（押しても移れる。スワイプは今までどおり）
     var dots = '', vs = views(d);
-    if (v.subs > 1) for (var i = 0; i < v.subs; i++) dots += i === v.sub ? '<b>●</b>' : '●';
+    // 直し19：選んだ芽かき予定の面がある画面は、点をオレンジ・隣の画面のボタンに件数
+    var vc = {}; Object.keys(st.mkSet || {}).forEach(function (k) { var i = viewOfFace(vs, k); if (i >= 0) vc[i] = (vc[i] || 0) + 1; });
+    var mkc = function (i) { return vc[i] ? '<span class="mkc">●' + vc[i] + '</span>' : ''; };
+    if (v.subs > 1) for (var i = 0; i < v.subs; i++) { var vi = st.view - v.sub + i; dots += i === v.sub ? '<b>●</b>' : vc[vi] ? '<i>●</i>' : '●'; }
     var span = function (w) { return w.shelves[0] + (w.shelves.length > 1 ? '〜' + w.shelves[w.shelves.length - 1] : ''); };
     $('pg').innerHTML = v.subs > 1 ?
-      (v.sub > 0 ? '<button type="button" class="l" data-go="-1">‹ ' + esc(span(vs[st.view - 1])) + '</button>' : '<span style="min-width:72px"></span>') +
+      (v.sub > 0 ? '<button type="button" class="l" data-go="-1">‹ ' + esc(span(vs[st.view - 1])) + mkc(st.view - 1) + '</button>' : '<span style="min-width:72px"></span>') +
       '<span class="dots">' + dots + '</span>' +
-      (v.sub < v.subs - 1 ? '<button type="button" class="r" data-go="1">' + esc(span(vs[st.view + 1])) + ' ›</button>' : '<span style="min-width:72px"></span>') : '';
+      (v.sub < v.subs - 1 ? '<button type="button" class="r" data-go="1">' + esc(span(vs[st.view + 1])) + mkc(st.view + 1) + ' ›</button>' : '<span style="min-width:72px"></span>') : '';
     var dates = {}, anyOld = false, anyResv = false, anySk = false, bans = {}, base = d.today || today;
     d.faces.forEach(function (x) {
       if (x.room !== v.room.room) return;
@@ -864,16 +891,74 @@ body.picking .f.np{opacity:.3}
     return out;
   }
   function drawMekaki(d) {
-    var m = d ? mekakiDue(d) : { today: [], late: [] };
+    var m = d ? mekakiDue(d) : { today: [], late: [] }, sel = st.mkSel;
+    var isSel = function (g) { return sel && g.date === sel.date && g.sk === sel.sk; };
+    if (sel && d) {
+      // 直し19：選んだ項目がどの拠点にも残っていなければ（芽かきを入れ終えた等）解除。この拠点に無ければ、解除できるように帯に残す
+      if (!mkFaces(st.site).length && !mkFaces(otherSite()).length) { sel = st.mkSel = null; drawSiteMarks(); }
+      else {
+        var w = dayNo(sel.date) + (sel.sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS) < dayNo(C.ymd(C.now())) ? 'late' : 'today';
+        if (!m[w].some(isSel)) m[w].push({ date: sel.date, sk: sel.sk, count: 0, faces: [] });
+      }
+    }
     var row = function (w, label, list) {
-      return !list.length ? '' : '<div class="mkr' + (w === 'late' ? ' late' : '') + '"><span>' + label + '</span>' + list.map(function (g, i) {
-        return '<button type="button" data-mk="' + w + '|' + i + '">' + md(g.date) + '袋出し（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個</button>';
+      return !list.length ? '' : '<div class="mkr' + (w === 'late' ? ' late' : '') + '" data-w="' + w + '"><span>' + label + '</span>' + list.map(function (g, i) {
+        return '<button type="button" data-mk="' + w + '|' + i + '"' + (isSel(g) ? ' class="on"' : '') + '>' + md(g.date) + '袋出し（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個' +
+          (isSel(g) ? '<span class="x" aria-label="解除">×</span>' : '') + '</button>';
       }).join('') + '</div>';
     };
     var html = row('today', '今日の芽かき', m.today) + row('late', '遅れ', m.late), el = $('mkBand');
     st.mk = m;
     el.hidden = !html;
-    if (st.mkHtml !== html) { st.mkHtml = html; el.innerHTML = html; }   // 同じなら触らない（横に送った位置を保つ）
+    if (st.mkHtml !== html) {   // 同じなら触らない。変えるときも横に送った位置を保つ
+      var sx = {}; Array.prototype.forEach.call(el.querySelectorAll('.mkr'), function (r) { sx[r.dataset.w] = r.scrollLeft; });
+      st.mkHtml = html; el.innerHTML = html;
+      Array.prototype.forEach.call(el.querySelectorAll('.mkr'), function (r) { if (sx[r.dataset.w]) r.scrollLeft = sx[r.dataset.w]; });
+    }
+  }
+  // ---- 直し19（2026-12-09 杉さん）：押した項目は「選んだ状態」のまま（3秒で消さない）。部屋・4棚ずつの画面・拠点の切り替えに件数を出す。
+  // 選んだ項目＝袋出し日＋菌床（月夜野／栄）。該当する面＝その日・その菌床の1番の記録があり、予約でも芽かき済みでもない面（帯の数え方と同じ）
+  function otherSite() { return st.site === 'yorii' ? 'shinrin' : 'yorii'; }
+  function mkFaces(site, sel) {
+    sel = sel || st.mkSel; var d = tanaOf(site); if (!sel || !d) return [];
+    var fms = {}, out = [];
+    (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
+    Object.keys(fms).forEach(function (k) {
+      var recs = fms[k], p = progOf(recs);
+      if (isResv(recs) || p && p.mekaki) return;
+      if (recs.some(function (x) { return !BAN[x.ban] && x.date === sel.date && (x.kinsho === SAKAE) === sel.sk; })) out.push(k);
+    });
+    return out;
+  }
+  /** 拠点の切り替えボタンの印。選んでいる間＝もう一方の拠点の該当する面の数。選んでいないとき＝もう一方の拠点に今日／遅れの芽かきがあれば赤い点 */
+  function drawSiteMarks() {
+    Array.prototype.forEach.call($('siteSeg').children, function (b) {
+      var s = b.dataset.s, old = b.querySelector('.mkc'), h = '';
+      if (s !== st.site && st.readOk[s] && tanaOf(s)) {
+        if (st.mkSel) { var n = mkFaces(s).length; if (n) h = '<span class="mkc">●' + n + '面</span>'; }
+        else { var m = mekakiDue(tanaOf(s)); if (m.today.length || m.late.length) h = '<span class="mkc dot" aria-label="芽かきあり"></span>'; }
+      }
+      if (old) old.remove();
+      if (h) b.insertAdjacentHTML('beforeend', h);
+    });
+  }
+  /** もう一方の拠点の棚を裏で読む（今の拠点の表示は待たせない。読めなければ印を出さないだけ） */
+  function loadOther(force) {
+    var s = otherSite();
+    if (st.otherBusy || st.tanaBusy[s] || !force && st.readOk[s] && Date.now() - st.readOk[s] < 5 * 60000) return;
+    st.otherBusy = true;
+    var seq = st.wseq[s] || 0;
+    listTana(s).then(function (res) {
+      var b = baseOf(s), fresh = (st.wseq[s] || 0) === seq;
+      setTana(s, fresh || !b ? res : Object.assign({}, res, { faces: b.faces }));
+      st.readOk[s] = Date.now();
+    }, function () {}).then(function () { st.otherBusy = false; drawSiteMarks(); });
+  }
+  /** 選んだ項目の面がある画面のうち一番手前（無ければ -1） */
+  function firstMkView(site) {
+    var d = tanaOf(site); if (!d || !d.rooms || !d.rooms.length) return -1;
+    var vs = views(d), at = mkFaces(site).map(function (k) { return viewOfFace(vs, k); }).filter(function (i) { return i >= 0; });
+    return at.length ? Math.min.apply(null, at) : -1;
   }
   /** 面（部屋|面）が入っている画面の番号（森林公園は4棚ずつ別の画面） */
   function viewOfFace(vs, key) {
@@ -882,24 +967,28 @@ body.picking .f.np{opacity:.3}
     return -1;
   }
   var hlT;
+  /** 押した直後だけ、選んだ面を約3秒点滅（枠そのものは解除するまで残る） */
+  function blinkMk() {
+    clearTimeout(hlT);
+    Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkhl'), function (el) { el.classList.remove('mkbl'); void el.offsetWidth; el.classList.add('mkbl'); });
+    hlT = setTimeout(function () { Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkbl'), function (el) { el.classList.remove('mkbl'); }); }, 3200);
+  }
   $('mkBand').onclick = function (e) {
     var b = e.target.closest('button[data-mk]'); if (!b || !st.mk) return;
     var a = b.dataset.mk.split('|'), g = (st.mk[a[0]] || [])[Number(a[1])], d = tanaOf(st.site); if (!g || !d) return;
-    var vs = views(d), at = g.faces.map(function (k) { return viewOfFace(vs, k); }).filter(function (i) { return i >= 0; });
-    if (!at.length) return;
+    if (st.mkSel && st.mkSel.date === g.date && st.mkSel.sk === g.sk) {   // 同じ項目（×）をもう一度押す＝解除
+      st.mkSel = null; renderTana(); drawSiteMarks(); return;
+    }
+    st.mkSel = { date: g.date, sk: g.sk };
+    var vs = views(d), at = mkFaces(st.site).map(function (k) { return viewOfFace(vs, k); }).filter(function (i) { return i >= 0; });
+    if (!at.length) {   // 今の拠点に無ければ、ある方の拠点へ
+      drawSiteMarks();
+      if (mkFaces(otherSite()).length) { setSite(otherSite()); blinkMk(); } else renderTana();
+      return;
+    }
     // 今の画面に該当の面があればそのまま、無ければ一番手前の部屋（画面）へ
     var to = at.indexOf(st.view) >= 0 ? st.view : Math.min.apply(null, at);
-    st.hl = { keys: g.faces, until: Date.now() + 3200 };
-    Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkhl'), function (el) { el.classList.remove('mkhl'); });
-    $('pager').querySelectorAll('.view').forEach(function (vw, i) {
-      g.faces.forEach(function (k) {
-        if (viewOfFace(vs, k) !== i) return;
-        var el = vw.querySelector('.f[data-face="' + k.slice(k.indexOf('|') + 1) + '"]');
-        if (el) { void el.offsetWidth; el.classList.add('mkhl'); }
-      });
-    });
-    clearTimeout(hlT);
-    hlT = setTimeout(function () { st.hl = null; Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkhl'), function (el) { el.classList.remove('mkhl'); }); }, 3200);
+    renderTana(); drawSiteMarks(); blinkMk();
     if (to !== st.view) goView(to);
   };
 
