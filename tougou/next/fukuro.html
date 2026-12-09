@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261208-17">
+<meta name="sg-build" content="fukuro-20261209-18">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -61,6 +61,8 @@
   直し16（2026-12-08 杉さん 01:21 見本OK。設計 v1「棚の状況と浸水記録」A）：面の記録に番手（1番・休養・2番・3番）。tana.add ban（'休'／'2'／'3'。1番は送らない＝今までの記録は1番）。
     記録の画面の一番上で番手を選ぶと1面の個数が決まる（寄居 左右42・真ん中 1番42／休養以降68、森林公園 1番36／休養以降42）。1面の個数を選ぶ欄はなくした。
     菌床（月夜野／栄）と袋出し予約は1番のときだけ。棚の面の左上に札（休＝灰・2番＝紺・3番＝紫、印なし＝1番）と凡例。GAS の tana.add／tana.list が ban を持つことが前提
+  直し18（2026-12-09 指示 2105）：栽培舎の部屋の切り替えの下に芽かき予定のお知らせ（今日の芽かき・遅れ）。芽かきの日は並べた日の4日後（月夜野）・5日後（栄）。
+    拠点の全部屋・1番の記録ごと・芽かき済みの面と予約は除く。項目を押すとその面の部屋へ移り、面を数秒光らせる。画面で計算するだけ（GAS・Cloud Run は変えない）
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -306,6 +308,20 @@ body.picking .f.np{opacity:.3}
 .prow .big button small{display:block;font-size:11px;font-weight:400}
 .pfoot .two{margin-top:8px}
 .pfoot .two .btn,.pfoot .two .wbtn{padding:0;height:48px;font-size:16px}
+/* 芽かき予定のお知らせ（2026-12-09）：1行の高さは固定、項目は横に送る（項目が増えても帯の高さは変わらない） */
+.mkb{margin:0 12px 6px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #e5e7eb;overflow:hidden}
+.mkb[hidden]{display:none}
+.mkr{display:flex;align-items:center;gap:6px;height:38px;padding:0 8px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
+.mkr::-webkit-scrollbar{display:none}
+.mkr+.mkr{border-top:1px solid #eee}
+.mkr>span{flex:0 0 auto;font-size:13px;font-weight:700;color:#14532d}
+.mkr button{flex:0 0 auto;height:28px;padding:0 10px;border-radius:14px;background:#e5f0e7;color:#14532d;font-size:13px;line-height:28px}
+.mkr button b{font-size:15px;margin-left:4px}
+.mkr.late>span{color:#b91c1c}
+.mkr.late button{background:#fde2e2;color:#b91c1c}
+/* 押した項目の面を数秒目立たせる（重ねるだけ＝面の大きさ・並びは変えない） */
+.f.mkhl::after{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 4px #ea580c,inset 0 0 0 6px #fff;animation:mkhl .45s ease-in-out 0s 7 alternate}
+@keyframes mkhl{from{opacity:1}to{opacity:.3}}
 </style>
 </head>
 <body>
@@ -322,6 +338,7 @@ body.picking .f.np{opacity:.3}
 
 <div class="panel" id="p_tana" hidden>
   <div class="seg" id="roomSeg"></div>
+  <div class="mkb" id="mkBand" hidden></div>
   <div class="sum" id="tanaSum"></div>
   <div class="msg" id="tanaMsg"></div>
   <div class="pwrap"><div class="pager" id="pager"></div><div class="loading" id="tanaLoad" hidden>読み込み中…</div></div>
@@ -691,6 +708,7 @@ body.picking .f.np{opacity:.3}
   }
   function faceHtml(room, name, recs, h, base, pm) {
     var g = groups(recs), sel = pm[name] ? ' pend' : '', pd = pm[name] ? '<i class="pd">⟳</i>' : '';
+    if (st.hl && Date.now() < st.hl.until && st.hl.keys.indexOf(room + '|' + name) >= 0) sel += ' mkhl';   // 芽かき予定の項目を押した面（描き直しても数秒は残す）
     var attr = ' data-face="' + name + '" style="height:' + h + 'px;';
     if (st.pick) {   // 直し13：選ぶ状態。押せない面（空・予約）は薄く、選べる面には枠とチェックを重ねておく（選んだら .pk で出す）
       if (!pickable(recs)) sel += ' np';
@@ -749,8 +767,10 @@ body.picking .f.np{opacity:.3}
     var d = tanaOf(st.site), pager = $('pager');
     if (!d || !d.rooms || !d.rooms.length) {
       $('roomSeg').innerHTML = ''; $('tanaSum').innerHTML = '<span>読み込み中…</span>'; pager.innerHTML = ''; $('pg').innerHTML = ''; $('tleg').innerHTML = '';
+      drawMekaki(null);
       return;
     }
+    drawMekaki(d);
     var vs = views(d), base = d.today || today;
     setColors(d);
     if (st.view >= vs.length) st.view = 0;
@@ -816,6 +836,71 @@ body.picking .f.np{opacity:.3}
     for (var i = 0; i < vs.length; i++) if (vs[i].room.room === b.dataset.room) { st.view = i; break; }
     $('pager').scrollTo({ left: st.view * $('pager').clientWidth, behavior: 'smooth' });
     viewChanged();
+  };
+
+  // ---------------------------------------------------------------- 芽かき予定のお知らせ（2026-12-09 杉さん）
+  // 芽かきの日＝並べた日（袋出し）の4日後（月夜野の完熟）・5日後（栄の菌床）。拠点の全部屋をまとめて数える。
+  // 記録ごとに数える（斜め分けの面は2つの日付それぞれ）。1番の記録だけ（休養・2番・3番は数えない）。予約・空の面と、芽かき済みの面は数えない
+  var MEKAKI_DAYS = 4, MEKAKI_DAYS_SAKAE = 5;
+  function mekakiDue(d) {
+    var out = { today: [], late: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
+    (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
+    Object.keys(fms).forEach(function (k) {
+      var recs = fms[k], p = progOf(recs);
+      if (isResv(recs) || p && p.mekaki) return;
+      recs.forEach(function (x) {
+        if (BAN[x.ban]) return;
+        var sk = x.kinsho === SAKAE, due = dayNo(x.date) + (sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS);
+        var w = due === now ? 'today' : due < now ? 'late' : ''; if (!w) return;
+        var key = w + '|' + x.date + '|' + (sk ? 1 : 0);
+        if (!(key in at)) { at[key] = out[w].length; out[w].push({ date: x.date, sk: sk, count: 0, faces: [] }); }
+        var g = out[w][at[key]];
+        g.count += Number(x.count) || 0;
+        if (g.faces.indexOf(k) < 0) g.faces.push(k);
+      });
+    });
+    var by = function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.sk - b.sk; };
+    out.today.sort(by); out.late.sort(by);
+    return out;
+  }
+  function drawMekaki(d) {
+    var m = d ? mekakiDue(d) : { today: [], late: [] };
+    var row = function (w, label, list) {
+      return !list.length ? '' : '<div class="mkr' + (w === 'late' ? ' late' : '') + '"><span>' + label + '</span>' + list.map(function (g, i) {
+        return '<button type="button" data-mk="' + w + '|' + i + '">' + md(g.date) + '袋出し（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個</button>';
+      }).join('') + '</div>';
+    };
+    var html = row('today', '今日の芽かき', m.today) + row('late', '遅れ', m.late), el = $('mkBand');
+    st.mk = m;
+    el.hidden = !html;
+    if (st.mkHtml !== html) { st.mkHtml = html; el.innerHTML = html; }   // 同じなら触らない（横に送った位置を保つ）
+  }
+  /** 面（部屋|面）が入っている画面の番号（森林公園は4棚ずつ別の画面） */
+  function viewOfFace(vs, key) {
+    var room = key.slice(0, key.indexOf('|')), shelf = key.slice(key.indexOf('|') + 1).split('-')[0];
+    for (var i = 0; i < vs.length; i++) if (vs[i].room.room === room && vs[i].shelves.map(String).indexOf(shelf) >= 0) return i;
+    return -1;
+  }
+  var hlT;
+  $('mkBand').onclick = function (e) {
+    var b = e.target.closest('button[data-mk]'); if (!b || !st.mk) return;
+    var a = b.dataset.mk.split('|'), g = (st.mk[a[0]] || [])[Number(a[1])], d = tanaOf(st.site); if (!g || !d) return;
+    var vs = views(d), at = g.faces.map(function (k) { return viewOfFace(vs, k); }).filter(function (i) { return i >= 0; });
+    if (!at.length) return;
+    // 今の画面に該当の面があればそのまま、無ければ一番手前の部屋（画面）へ
+    var to = at.indexOf(st.view) >= 0 ? st.view : Math.min.apply(null, at);
+    st.hl = { keys: g.faces, until: Date.now() + 3200 };
+    Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkhl'), function (el) { el.classList.remove('mkhl'); });
+    $('pager').querySelectorAll('.view').forEach(function (vw, i) {
+      g.faces.forEach(function (k) {
+        if (viewOfFace(vs, k) !== i) return;
+        var el = vw.querySelector('.f[data-face="' + k.slice(k.indexOf('|') + 1) + '"]');
+        if (el) { void el.offsetWidth; el.classList.add('mkhl'); }
+      });
+    });
+    clearTimeout(hlT);
+    hlT = setTimeout(function () { st.hl = null; Array.prototype.forEach.call($('pager').querySelectorAll('.f.mkhl'), function (el) { el.classList.remove('mkhl'); }); }, 3200);
+    if (to !== st.view) goView(to);
   };
 
   // 面をタップ（空＝記録、置いている＝直す、予約＝済みにする／やめる）。長押しは無い（直し5）。
