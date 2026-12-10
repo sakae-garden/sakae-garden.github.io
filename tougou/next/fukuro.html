@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261210-20">
+<meta name="sg-build" content="fukuro-20261210-21">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -322,6 +322,10 @@ body.picking .f.np{opacity:.3}
 .mkr button b{font-size:15px;margin-left:4px}
 .mkr.late>span{color:#b91c1c}
 .mkr.late button{background:#fde2e2;color:#b91c1c}
+/* 直し21：明日の芽かき（予告）。今日より目立たない灰青 */
+.mkr.tmrw{background:#f5f7fa}
+.mkr.tmrw>span{color:#64748b;font-weight:600}
+.mkr.tmrw button{background:#e2e8f0;color:#475569}
 /* 押した項目の面に枠（重ねるだけ＝面の大きさ・並びは変えない）。直し19：解除するまで残す。押した直後だけ点滅（.mkbl） */
 .f.mkhl::after{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 4px #ea580c,inset 0 0 0 6px #fff}
 .f.mkhl.mkbl::after{animation:mkhl .45s ease-in-out 0s 7 alternate}
@@ -871,7 +875,7 @@ body.picking .f.np{opacity:.3}
   // 記録ごとに数える（斜め分けの面は2つの日付それぞれ）。1番の記録だけ（休養・2番・3番は数えない）。予約・空の面と、芽かき済みの面は数えない
   var MEKAKI_DAYS = 4, MEKAKI_DAYS_SAKAE = 5;
   function mekakiDue(d) {
-    var out = { today: [], late: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
+    var out = { today: [], late: [], tmrw: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
     (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
     Object.keys(fms).forEach(function (k) {
       var recs = fms[k], p = progOf(recs);
@@ -879,7 +883,7 @@ body.picking .f.np{opacity:.3}
       recs.forEach(function (x) {
         if (BAN[x.ban]) return;
         var sk = x.kinsho === SAKAE, due = dayNo(x.date) + (sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS);
-        var w = due === now ? 'today' : due < now ? 'late' : ''; if (!w) return;
+        var w = due === now ? 'today' : due < now ? 'late' : due === now + 1 ? 'tmrw' : ''; if (!w) return;   // 直し21：明日（予告）も
         var key = w + '|' + x.date + '|' + (sk ? 1 : 0);
         if (!(key in at)) { at[key] = out[w].length; out[w].push({ date: x.date, sk: sk, count: 0, faces: [] }); }
         var g = out[w][at[key]];
@@ -888,27 +892,29 @@ body.picking .f.np{opacity:.3}
       });
     });
     var by = function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.sk - b.sk; };
-    out.today.sort(by); out.late.sort(by);
+    out.today.sort(by); out.late.sort(by); out.tmrw.sort(by);
     return out;
   }
   function drawMekaki(d) {
-    var m = d ? mekakiDue(d) : { today: [], late: [] }, sel = st.mkSel;
+    var m = d ? mekakiDue(d) : { today: [], late: [], tmrw: [] }, sel = st.mkSel;
     var isSel = function (g) { return sel && g.date === sel.date && g.sk === sel.sk; };
     if (sel && d) {
       // 直し19：選んだ項目がどの拠点にも残っていなければ（芽かきを入れ終えた等）解除。この拠点に無ければ、解除できるように帯に残す
       if (!mkFaces(st.site).length && !mkFaces(otherSite()).length) { sel = st.mkSel = null; drawSiteMarks(); }
       else {
-        var w = dayNo(sel.date) + (sel.sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS) < dayNo(C.ymd(C.now())) ? 'late' : 'today';
+        var due = dayNo(sel.date) + (sel.sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS), now = dayNo(C.ymd(C.now()));
+        var w = due < now ? 'late' : due === now ? 'today' : 'tmrw';
         if (!m[w].some(isSel)) m[w].push({ date: sel.date, sk: sel.sk, count: 0, faces: [] });
       }
     }
     var row = function (w, label, list) {
-      return !list.length ? '' : '<div class="mkr' + (w === 'late' ? ' late' : '') + '" data-w="' + w + '"><span>' + label + '</span>' + list.map(function (g, i) {
+      return !list.length ? '' : '<div class="mkr' + (w === 'today' ? '' : ' ' + w) + '" data-w="' + w + '"><span>' + label + '</span>' + list.map(function (g, i) {
         return '<button type="button" data-mk="' + w + '|' + i + '"' + (isSel(g) ? ' class="on"' : '') + '>' + md(g.date) + '分 芽かき（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個' +
           (isSel(g) ? '<span class="x" aria-label="解除">×</span>' : '') + '</button>';
       }).join('') + '</div>';
     };
-    var html = row('today', '今日の芽かき', m.today) + row('late', '遅れ', m.late), el = $('mkBand');
+    // 直し21：上から 遅れ・今日・明日（予告）
+    var html = row('late', '遅れ', m.late) + row('today', '今日の芽かき', m.today) + row('tmrw', '明日の芽かき', m.tmrw), el = $('mkBand');
     st.mk = m;
     el.hidden = !html;
     if (st.mkHtml !== html) {   // 同じなら触らない。変えるときも横に送った位置を保つ
