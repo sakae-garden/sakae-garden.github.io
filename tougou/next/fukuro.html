@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261209-19">
+<meta name="sg-build" content="fukuro-20261210-20">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -65,6 +65,7 @@
     拠点の全部屋・1番の記録ごと・芽かき済みの面と予約は除く。項目を押すとその面の部屋へ移り、面を数秒光らせる。画面で計算するだけ（GAS・Cloud Run は変えない）
   直し19（2026-12-09 指示 2230）：押した項目は「選んだ状態」（オレンジの枠を解除まで残す。同じ項目／×で解除）。部屋・4棚ずつの画面・拠点の切り替えに該当する面の数。
     もう一方の拠点の棚も Cloud Run tanaList で裏で読み、今日／遅れの芽かきがあれば拠点のボタンに赤い点（読めなければ出さない）
+  直し20（2026-12-10 指示 0315。0300 は取りやめ）：お知らせの項目を「12/5分 芽かき（月夜野）303個」に。日付は袋出しした日（菌床に貼ったテープの日付）のまま、芽かきする日は書かない
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -903,7 +904,7 @@ body.picking .f.np{opacity:.3}
     }
     var row = function (w, label, list) {
       return !list.length ? '' : '<div class="mkr' + (w === 'late' ? ' late' : '') + '" data-w="' + w + '"><span>' + label + '</span>' + list.map(function (g, i) {
-        return '<button type="button" data-mk="' + w + '|' + i + '"' + (isSel(g) ? ' class="on"' : '') + '>' + md(g.date) + '袋出し（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個' +
+        return '<button type="button" data-mk="' + w + '|' + i + '"' + (isSel(g) ? ' class="on"' : '') + '>' + md(g.date) + '分 芽かき（' + (g.sk ? '栄' : '月夜野') + '）<b>' + num(g.count) + '</b>個' +
           (isSel(g) ? '<span class="x" aria-label="解除">×</span>' : '') + '</button>';
       }).join('') + '</div>';
     };
