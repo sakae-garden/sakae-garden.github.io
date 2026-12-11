@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261211-6">
+<meta name="sg-build" content="dec12-20261212-7">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -61,7 +61,7 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
 <body>
 <a class="back" href="https://sakae-garden.github.io/">← ホーム</a>
 <h1>12月の見込みと実績</h1>
-<div class="sub">前日の分は翌朝（5〜6時ごろ）に確定します。今日の分は途中なので出しません。<br>赤い日付＝12/25〜31（ヤオコーに提出済みの期間）。行を押すと中身が出ます。</div>
+<div class="sub">売上は前日の 23:59 の値が入る朝6:30以降に出します（20:00 時点の値は使いません）。今日の分は途中なので出しません。<br>赤い日付＝12/25〜31（ヤオコーに提出済みの期間）。行を押すと中身が出ます。</div>
 <div class="tabs" id="tabs"><button type="button" data-t="main" class="on">見込みと実績</button><button type="button" data-t="store">店ごとの納品</button></div>
 <div id="msg"></div>
 <div id="tabStore" hidden>
@@ -125,6 +125,12 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
   var now = M && M.now ? new Date(M.now) : new Date();
   var today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
   var upto = F.dates.filter(function (d) { return d < today; });   // 昨日まで
+  // 売上は 23:59 の値が入った日だけ（2026-12-12 杉さん依頼：20:00 時点の値で比べない）。
+  // 前日の 23:59 は朝 6:00〜6:17 ごろに入る（前日確定の記録 11/21〜12/10 は毎日 6:17 までに反映）→ 前日は 6:30 を過ぎてから数える
+  var yest = (function () { var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); })();
+  var finalReady = now.getHours() * 60 + now.getMinutes() >= 390;
+  var uptoS = upto.filter(function (d) { return d < yest || (d === yest && finalReady); });
+  var waitS = upto.filter(function (d) { return uptoS.indexOf(d) < 0; });
   function md(ymd) { var p = ymd.split('-').map(Number); return p[1] + '/' + p[2] + '（' + WEEK[new Date(p[0], p[1] - 1, p[2]).getDay()] + '）'; }
   function kg(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
   function yen(v) { return v == null ? '–' : '¥' + Math.round(v).toLocaleString('ja-JP'); }
@@ -320,7 +326,7 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
   }
   function drawSales() {
     var cf = 0, ca = 0, cum = 0, n = 0, rows = [], pf = {}, pa = {};
-    upto.forEach(function (d) {
+    uptoS.forEach(function (d) {
       var i = idx(d), f = amtF(i), s = sales[d], a = s ? s.amt : null, diff = null;
       if (s) {
         cf += f; ca += a; cum += a - f; diff = a - f; n++;
@@ -333,6 +339,7 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
       }).join('<br>');
       rows.push('<tr class="det" data-p="s' + d + '" hidden><td colspan="5">' + (det || '–') + '</td></tr>');
     });
+    waitS.forEach(function (d) { rows.push('<tr class="d"><td>' + md(d) + '</td><td>' + yen(amtF(idx(d))) + '</td><td colspan="3"><span class="wait">23:59 の確定待ち（朝6:30以降に出ます）</span></td></tr>'); });
     $('sT').innerHTML = rows.join('') || '<tr><td colspan="5" class="wait">12/2から出ます</td></tr>';
     var futS = F.dates.filter(function (d) { return d >= today; }), cumS = F.amt.slice(0, idx(futS[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
     $('sFut').innerHTML = futS.map(function (d) {
@@ -345,22 +352,22 @@ h3{font-size:13.5px;font-weight:900;margin:14px 0 0}
     }).join('') || '<tr><td colspan="5" class="wait">–</td></tr>';
     $('sF').textContent = yen(cf); $('sA').textContent = yen(ca); $('sD').innerHTML = n ? sg(ca - cf, yen) : '–';
     var m24 = F.amt.slice(0, 24).reduce(function (s, v) { return s + v; }, 0), mAll = F.amt.reduce(function (s, v) { return s + v; }, 0);
-    $('sNote').innerHTML = '実績の金額はエスマルシェの「売上金額（税抜）」（手数料を引く前）。点数は販売数。販売数が取れた日だけで累計を比べています（' + n + '日分）。<br>' +
+    $('sNote').innerHTML = '実績の金額はエスマルシェの「売上金額（税抜）」（手数料を引く前）。点数は販売数。エスマルシェの最終更新が 23:59 の日だけで累計を比べています（' + n + '日分。前日の分は朝6:30以降に入ります。20:00 時点の値は使いません）。<br>' +
       '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。12/25からは198円→258円・398円→498円）。';
   }
   function loadSales() {
-    if (!upto.length) { drawSales(); return; }
+    if (!uptoS.length) { drawSales(); return; }
     if (M && M.sales) { loadSalesGas(); return; }
     drawSales();
     // Cloud Run の getRangeData：12/1〜昨日の getDayData を1回で
-    runApi('getRangeData', { from: upto[0], to: upto[upto.length - 1] }).then(function (res) {
+    runApi('getRangeData', { from: uptoS[0], to: uptoS[uptoS.length - 1] }).then(function (res) {
       if (!res || !res.dates || typeof res.dates !== 'object') throw new Error('読めません');
-      upto.forEach(function (d) { sales[d] = res.dates[d] ? parseDay(res.dates[d]) : null; });
+      uptoS.forEach(function (d) { sales[d] = res.dates[d] ? parseDay(res.dates[d]) : null; });
       drawSales();
     }).catch(loadSalesGas);
   }
   function loadSalesGas() {   // 今までの読み方（日ごとに日報 GAS の getDayData。3本ずつ）
-    var list = upto.slice(), running = 0, MAX = 3;
+    var list = uptoS.slice(), running = 0, MAX = 3;
     function next() {
       while (running < MAX && list.length) {
         (function (d) {
