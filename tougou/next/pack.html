@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261213-4">
+<meta name="sg-build" content="pack-20261213-5">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -47,7 +47,8 @@ tr.sum td{border-top:2px solid var(--ink);font-weight:800}
 .sh .btns{position:sticky;bottom:0;background:var(--card);padding-top:6px}
 .mt th,.mt td{padding:3px 3px;font-size:11.5px;white-space:nowrap}.mt td:first-child{font-size:11.5px}
 .mt tr.cur td{background:var(--amberL)}.ok{color:var(--green);font-weight:800}.ng{color:var(--red);font-weight:800}
-.scr{overflow-x:auto}.muted{color:var(--sub)}
+.scr{overflow-x:auto}.tabs{display:flex;gap:4px;margin:2px 0 6px}.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;height:30px;font-size:12px;font-weight:700;color:var(--ink)}.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.lg2{display:flex;gap:12px;font-size:11px;color:var(--sub);margin:4px 0}.lg2 b{display:inline-block;width:16px;height:2px;margin-right:4px;vertical-align:middle}.muted{color:var(--sub)}
 </style></head><body><div class="wrap" id="app"></div>
 <div class="sheet" id="sheet"><div class="sh" id="sh"></div></div>
 <script>
@@ -166,10 +167,50 @@ function render(){
   h+='<tr class="sum"><td>計</td><td>'+(LD?'…':f(tn))+'</td><td class="add">'+(LD?'…':'+'+f(te))+'</td><td class="tot">'+(LD?'…':f(tt))+'</td></tr></table>';
   h+='<div class="cap"><span>標準袋 計画 <b class="'+(std>r.cap?'over':'')+'">'+f(std)+'</b> / 詰められる量 <b>'+f(r.cap)+'</b></span><span>'+(st.act[cur]?'<b class="ok">実績あり</b>':'実績なし')+'</span></div>';
   h+='<div class="note">'+(cur===18?'12/20の出荷分を先に詰める日（12/19は2人）':cur===19?'一部は前日に詰め済み':cur>=26?'足りない分は前倒しの在庫から出す':'')+'</div></div>';
-  h+='<div class="btns"><button onclick="PK.act()">実績を入れる</button><button class="s" onclick="PK.stock()">在庫の内訳</button><button class="s" onclick="PK.month()">12月の一覧</button></div>';
+  h+='<div class="btns"><button onclick="PK.act()" style="flex:1.4">実績を入れる</button><button class="s" onclick="PK.graph()">グラフ</button><button class="s" onclick="PK.stock()">内訳</button><button class="s" onclick="PK.month()">一覧</button></div>';
   $('app').innerHTML=h;}
 function open_(h){$('sh').innerHTML=h;$('sheet').classList.add('on');}
 function close_(){$('sheet').classList.remove('on');}
+// ---- グラフ：12/13〜12/31の在庫の山（予定・これまで・この先の見込み）----
+var GK='T',histLoaded=false,storeHist={};
+function loadHist(){if(!st.start){histLoaded=true;drawGraph();return;}
+  var ds=[];for(var d=st.start.d;d<today;d++)ds.push(d);
+  Promise.all(ds.map(function(d){return api2('getYaokoZaiko',{date:ymd(d)}).then(function(z){var o=zero();if(z&&z.success&&z.items)Object.keys(z.items).forEach(function(sn){var m=z.items[sn]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k)o[k]+=(+(m[lb]&&m[lb].zan)||0);});});storeHist[d]=(z&&z.success)?o:null;});}))
+  .then(function(){histLoaded=true;if($('sheet').classList.contains('on')&&$('gsvg'))drawGraph();});}
+function val(o,k){if(k!=='T')return o[k]||0;var t=0;MAIN.concat(SMALL).forEach(function(x){t+=(o[x]||0)*D.W[x]/2;});return t;}  // T＝198円に直した合計
+function drawGraph(){
+  var k=GK,ad=adjPlan(),xs=[],plan=[],cum=zero(),goal=0;
+  for(var d=13;d<=30;d++){STK.forEach(function(q){if(R[d].p[q]!=null)cum[q]+=R[d].p[q]-R[d].n[q];});xs.push(d);plan.push(Math.max(0,val(cum,k)));}
+  plan.push(plan[plan.length-1]);xs.push(31);
+  goal=Math.max.apply(null,plan);
+  var act=[],fut=[],sn=srv.loaded?stockNow():null,b0=base();
+  if(st.start&&sn){
+    for(var d2=st.start.d;d2<b0-1;d2++){var hb=houseBefore(d2+1),sh=storeHist[d2];if(hb&&sh!==undefined)act.push([d2,val(hb.s,k)+(sh?val(sh,k):0)]);}
+    var now=val(sn.t,k),xn=Math.max(13,b0-1);act.push([xn,now]);fut.push([xn,now]);
+    var c={};STK.forEach(function(q){c[q]=sn.t[q];});
+    for(var d3=b0;d3<=30;d3++){STK.forEach(function(q){c[q]+=(ad[d3]&&ad[d3][q]!=null)?ad[d3][q]:0;});fut.push([d3,Math.max(0,val(c,k))]);}
+    fut.push([31,fut[fut.length-1][1]]);}
+  var maxY=Math.max(goal,act.length?Math.max.apply(null,act.map(function(a){return a[1];})):0,fut.length?Math.max.apply(null,fut.map(function(a){return a[1];})):0)*1.12||100;
+  var W=340,H=230,L=40,Rr=8,T=14,B=26,gw=W-L-Rr,gh=H-T-B;
+  function X(d){return L+(d-13)/(31-13)*gw;}function Y(v){return T+gh-(v/maxY)*gh;}
+  function path(pts){return pts.map(function(p,i){return (i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);}).join(' ');}
+  var g='<svg id="gsvg" viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">';
+  var step=Math.pow(10,Math.floor(Math.log10(maxY)));if(maxY/step<3)step/=2;
+  for(var v=0;v<=maxY;v+=step){g+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#ece6da"/><text x="'+(L-4)+'" y="'+(Y(v)+3.5)+'" font-size="9.5" text-anchor="end" fill="#6b7a70">'+v.toLocaleString('ja-JP')+'</text>';}
+  [13,16,19,22,25,28,31].forEach(function(d){g+='<text x="'+X(d)+'" y="'+(H-10)+'" font-size="9.5" text-anchor="middle" fill="#6b7a70">'+d+'</text>';});
+  g+='<rect x="'+X(25.5)+'" y="'+T+'" width="'+(X(31)-X(25.5))+'" height="'+gh+'" fill="#fbefd9" opacity=".55"/><text x="'+X(28.2)+'" y="'+(T+11)+'" font-size="9.5" text-anchor="middle" fill="#b7791f">年末</text>';
+  g+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(goal)+'" y2="'+Y(goal)+'" stroke="#b7791f" stroke-dasharray="4 3"/><text x="'+(L+3)+'" y="'+(Y(goal)-4)+'" font-size="10" fill="#b7791f" font-weight="700">目標 '+r10(goal).toLocaleString('ja-JP')+'</text>';
+  g+='<path d="'+path(xs.map(function(d,i){return [d,plan[i]];}))+'" fill="none" stroke="#9aa59e" stroke-width="2" stroke-dasharray="5 4"/>';
+  if(fut.length)g+='<path d="'+path(fut)+'" fill="none" stroke="#2f7d4f" stroke-width="2" stroke-dasharray="2 3"/>';
+  if(act.length){g+='<path d="'+path(act)+'" fill="none" stroke="#2f7d4f" stroke-width="3"/>';act.forEach(function(a){g+='<circle cx="'+X(a[0])+'" cy="'+Y(a[1])+'" r="3.5" fill="#2f7d4f"/>';});
+    var la=act[act.length-1];g+='<line x1="'+X(la[0])+'" x2="'+X(la[0])+'" y1="'+T+'" y2="'+(T+gh)+'" stroke="#1f2a24" stroke-width="1" opacity=".25"/><text x="'+(X(la[0])+5)+'" y="'+(Y(la[1])-6)+'" font-size="11" font-weight="800" fill="#2f7d4f">今 '+r10(la[1]).toLocaleString('ja-JP')+'</text>';}
+  g+='</svg>';
+  var tabs=[['T','合計'],['99','99円'],['198','198円'],['398','398円'],['598','598円']];
+  var h='<h3>在庫の山（12/13〜12/31）</h3><div class="tabs">'+tabs.map(function(t){return '<button class="'+(t[0]===k?'on':'')+'" onclick="PK.graph(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>'+g;
+  h+='<div class="lg2"><span><b style="background:#9aa59e"></b>予定</span><span><b style="background:#2f7d4f;height:3px"></b>これまで</span><span><b style="border-top:2px dotted #2f7d4f;background:none"></b>この先の見込み</span></div>';
+  h+='<p>在庫＝寄居＋森林公園＋店。'+(k==='T'?'合計は198円の袋に直した数（重み÷2）。':'')+'予定の線は、12/25ごろに目標の山まで積み、年末に出して12/30にほぼ0になる形。緑の線が予定の線より上なら先行、下なら遅れ。'+(!st.start?'<br><b style="color:var(--red)">始めの在庫が未入力のため、在庫の線はまだ出ません。</b>':(!histLoaded?'<br>これまでの線を読み込み中…':''))+'</p>';
+  h+='<div class="btns"><button onclick="PK.close()">閉じる</button></div>';
+  open_(h);}
 window.PK={
   mv:function(x){cur=Math.min(30,Math.max(13,cur+x));render();},
   act:function(){var a=st.act[cur]||{y:{},m:{},mv:{}},tp=dayPlan(cur);function v(o,k){return (o&&o[k]!=null)?o[k]:'';}
@@ -197,13 +238,14 @@ window.PK={
       h+='<p style="margin-top:8px">出荷の数のもと：';var src=[];for(var x=st.start.d+1;x<=base();x++)src.push('12/'+x+' '+shipOf(x).src);h+=(src.join('・')||'—')+'</p>';}
     h+='<div class="btns"><button onclick="PK.close()">閉じる</button></div>';open_(h);},
   month:function(){var ad=adjPlan();
-    var h='<h3>12月の一覧（追加で詰める袋）</h3><p>緑＝年末用に追加で詰める数、青＝前倒しの在庫から出す数。10袋単位。</p><div class="scr"><table class="mt"><tr><th>日</th><th>人</th>';
+    var h='<h3>12月の一覧（追加で詰める袋）</h3><p>緑（＋）＝年末用に追加で詰める数。青（−）＝その日の人数では翌日の出荷分を詰めきれず、足りない分を前倒しの在庫から出す数（12/26〜30の年末と、人が少ない日）。10袋単位。</p><div class="scr"><table class="mt"><tr><th>日</th><th>人</th>';
     MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='<th>実績</th></tr>';
     for(var d=13;d<=30;d++){var a=st.act[d];h+='<tr class="'+(d===cur?'cur':'')+'" onclick="PK.go('+d+')"><td>'+d+'（'+R[d].w+'）</td><td>'+R[d].ppl.length+'</td>';
       MAIN.forEach(function(k){var e=ad[d][k];h+='<td style="color:'+(e<0?'var(--blue)':'var(--green)')+'">'+(r10(e)===0?'–':(e>0?'+':'')+f(e))+'</td>';});
       h+='<td>'+(a?'<span class="ok">入力済</span>':(d<today?'<span class="ng">未</span>':''))+'</td></tr>';}
     h+='</table></div><div class="btns"><button onclick="PK.close()">閉じる</button></div>';open_(h);},
   go:function(d){cur=d;close_();render();},
+  graph:function(k){GK=k||GK;drawGraph();if(!histLoaded)loadHist();},
   close:close_
 };
 $('sheet').addEventListener('click',function(e){if(e.target.id==='sheet')close_();});
