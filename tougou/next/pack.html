@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261213-5">
+<meta name="sg-build" content="pack-20261213-6">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -127,7 +127,7 @@ function houseBefore(day){
     if(x<day){var a=st.act[x];if(a)STK.forEach(function(k){y[k]+=+((a.y||{})[k]||0)-(+((a.mv||{})[k]||0));m[k]+=+((a.m||{})[k]||0)+(+((a.mv||{})[k]||0));});else missing.push(x);}}
   var s={};STK.forEach(function(k){s[k]=y[k]+m[k];});
   return {s:s,y:y,m:m,missing:missing};}
-function base(){return st.act[today]&&today<30?today+1:today;} // 今日の実績が入ったら「明日の出荷分を引いた後」で見る
+function base(){return (st.act[today]||(st.start&&st.start.d===today))&&today<30?today+1:today;} // 今日の実績が入ったら「明日の出荷分を引いた後」で見る
 function stockNow(){ // 在庫＝寄居＋森林公園＋ヤオコーの店
   var hb=houseBefore(base());if(!hb)return null;var t={};STK.forEach(function(k){t[k]=hb.s[k]+(srv.store?srv.store[k]:0);});
   return {t:t,h:hb.s,y:hb.y,m:hb.m,missing:hb.missing};}
@@ -172,7 +172,7 @@ function render(){
 function open_(h){$('sh').innerHTML=h;$('sheet').classList.add('on');}
 function close_(){$('sheet').classList.remove('on');}
 // ---- グラフ：12/13〜12/31の在庫の山（予定・これまで・この先の見込み）----
-var GK='T',histLoaded=false,storeHist={};
+var GK='T',MK='198',histLoaded=false,storeHist={};
 function loadHist(){if(!st.start){histLoaded=true;drawGraph();return;}
   var ds=[];for(var d=st.start.d;d<today;d++)ds.push(d);
   Promise.all(ds.map(function(d){return api2('getYaokoZaiko',{date:ymd(d)}).then(function(z){var o=zero();if(z&&z.success&&z.items)Object.keys(z.items).forEach(function(sn){var m=z.items[sn]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k)o[k]+=(+(m[lb]&&m[lb].zan)||0);});});storeHist[d]=(z&&z.success)?o:null;});}))
@@ -237,12 +237,11 @@ window.PK={
         sns.forEach(function(sn){h+='<tr><td>'+shortName(sn)+'</td>';MAIN.forEach(function(k){h+='<td>'+(srv.storeBy[sn][k]||0)+'</td>';});h+='</tr>';});h+='</table>';}
       h+='<p style="margin-top:8px">出荷の数のもと：';var src=[];for(var x=st.start.d+1;x<=base();x++)src.push('12/'+x+' '+shipOf(x).src);h+=(src.join('・')||'—')+'</p>';}
     h+='<div class="btns"><button onclick="PK.close()">閉じる</button></div>';open_(h);},
-  month:function(){var ad=adjPlan();
-    var h='<h3>12月の一覧（追加で詰める袋）</h3><p>緑（＋）＝年末用に追加で詰める数。青（−）＝その日の人数では翌日の出荷分を詰めきれず、足りない分を前倒しの在庫から出す数（12/26〜30の年末と、人が少ない日）。10袋単位。</p><div class="scr"><table class="mt"><tr><th>日</th><th>人</th>';
-    MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='<th>実績</th></tr>';
-    for(var d=13;d<=30;d++){var a=st.act[d];h+='<tr class="'+(d===cur?'cur':'')+'" onclick="PK.go('+d+')"><td>'+d+'（'+R[d].w+'）</td><td>'+R[d].ppl.length+'</td>';
-      MAIN.forEach(function(k){var e=ad[d][k];h+='<td style="color:'+(e<0?'var(--blue)':'var(--green)')+'">'+(r10(e)===0?'–':(e>0?'+':'')+f(e))+'</td>';});
-      h+='<td>'+(a?'<span class="ok">入力済</span>':(d<today?'<span class="ng">未</span>':''))+'</td></tr>';}
+  month:function(k){MK=k||MK;var ad=adjPlan(),tabs=[['99','99円'],['198','198円'],['398','398円'],['598','598円']];
+    var h='<h3>12月の一覧（その日に詰める袋）</h3><div class="tabs">'+tabs.map(function(t){return '<button class="'+(t[0]===MK?'on':'')+'" onclick="PK.month(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';
+    h+='<p>通常＝翌日の出荷分。追加＝年末用（＋は積む、−は前倒しの在庫から出す）。合計＝その日に詰める数。実績＝入れた数（寄居＋森林公園）。10袋単位。</p><div class="scr"><table class="mt"><tr><th>日</th><th>人</th><th>通常</th><th>追加</th><th>合計</th><th>実績</th></tr>';
+    for(var d=13;d<=30;d++){var tp=dayPlan(d),x=tp[MK],a=st.act[d],av=null;if(a){var y=(a.y||{})[MK],m=(a.m||{})[MK];if(y!=null||m!=null)av=(+y||0)+(+m||0);}
+      h+='<tr class="'+(d===cur?'cur':'')+'" onclick="PK.go('+d+')"><td>'+d+'（'+R[d].w+'）</td><td>'+R[d].ppl.length+'</td><td>'+f(x.n)+'</td><td style="color:'+(x.e<0?'var(--blue)':'var(--green)')+'">'+(r10(x.e)===0?'–':(x.e>0?'+':'')+f(x.e))+'</td><td><b>'+f(x.t)+'</b></td><td>'+(av!=null?'<span class="'+(av>=x.t*0.95?'ok':'ng')+'">'+f(av)+'</span>':(d<today?'<span class="ng">未</span>':''))+'</td></tr>';}
     h+='</table></div><div class="btns"><button onclick="PK.close()">閉じる</button></div>';open_(h);},
   go:function(d){cur=d;close_();render();},
   graph:function(k){GK=k||GK;drawGraph();if(!histLoaded)loadHist();},
