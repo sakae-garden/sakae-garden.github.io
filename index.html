@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="manifest" href="manifest.json">
-<meta name="sg-build" content="portal-3pages-20261202-receipt">
+<meta name="sg-build" content="portal-3pages-20261213-pack">
 <title>栄ガーデン</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;600&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
    【2026-11-17 杉さん承認 08:38】配達｜中の作業｜その他 の3ページ。中の作業＝袋出し管理だけ。その他＝前のハウス作業（id は house のまま＝旧 kanri.html の転送先）。PORTAL_BUILD = 'portal-3pages-20261117'
    【2026-11-17 杉さん承認 12:51】直し3：新しい版が出ていたら開いたとき・戻ったときに読み直す（下の sg-build。版を変えたら sg-build も変える）。PORTAL_BUILD = 'portal-3pages-20261117-3'
    【2026-12-02 19:20】配達ページの下に、杉さんの端末だけ「🧾 レシート写真を入れる」（サマリーの ?receipt=on の印か、作業のログインが杉＝代表）。PORTAL_BUILD = 'portal-3pages-20261202-receipt'
+   【2026-12-13 杉さん承認 09:25】配達ページの下に「12月の袋詰め（年末の前倒し）」（tougou/next/pack.html。2027-01-05 を過ぎたら出さない）。PORTAL_BUILD = 'portal-3pages-20261213-pack'
    【2026-12-02】配達ページの下に「12月の見込みと実績（12月のみ）」のボタン（tougou/next/dec12.html。2027-01-10 を過ぎたら出さない）。PORTAL_BUILD = 'portal-3pages-20261202-dec12'
    【2026-11-25】中の作業に「刈り取り記録」（tougou/next/kari.html）。その他の準備中の「刈り取り記録」は消した。PORTAL_BUILD = 'portal-3pages-20261125-kari' */
 *{margin:0;padding:0;box-sizing:border-box}
@@ -154,6 +155,12 @@ PAGES.forEach((pg, idx) => {
     if (!/Android/i.test(navigator.userAgent)) { r.target = '_blank'; r.rel = 'noopener'; }
     r.innerHTML = '<span>🧾 レシート写真を入れる</span>';
     sec.appendChild(r);
+  }
+  // 12月の袋詰め（年末に詰めきれない分の前倒し・杉さんが実績を入れる）。2026-12-13 杉さん依頼。2027-01-05 を過ぎたら出さない
+  if (pg.id === 'haitatsu' && new Date().toISOString().slice(0,10) <= '2027-01-05') {
+    const k = document.createElement('a'); k.className = 'mon'; k.href = 'https://sakae-garden.github.io/tougou/next/pack.html';
+    k.innerHTML = '<i class="ti ti-package" aria-hidden="true"></i><span>12月の袋詰め（年末の前倒し）</span>';
+    sec.appendChild(k);
   }
   pages.appendChild(sec);
   dots.appendChild(document.createElement('i'));
