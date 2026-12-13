@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261213-6">
+<meta name="sg-build" content="pack-20261213-7">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -113,6 +113,11 @@ function load(){srv.loaded=false;render();
     render();
   });
 }
+// コンテナ1つに入る袋（杉さん 12/13）：99円60・198円40・398円20・598円20（980・798円も20で仮）
+var CAP={'99':60,'198':40,'398':20,'598':20,'980':20,'798':20};
+// 出荷で毎日使う分：ヤオコーの傷・360円・298円＝3店で1ケース（13店で5）、ハーズ2（198・398で1ずつ）、たまや・やおとも2、直売所3（男衾・川本・岡部）
+var BOX_FIX=5+2+2+3;
+function boxes(o){var b=0;Object.keys(CAP).forEach(function(k){var v=o[k]||0;if(v>0)b+=Math.ceil(v/CAP[k]);});return b;}
 function tot(g){var o=zero();STK.forEach(function(k){o[k]=g.sk[k]+g.ot[k];});return o;}
 function shipOf(day){ // その日の出荷（日報の納品。無ければ配達商品情報。どちらも無ければ計画＝全部寄居から）
   if(srv.ship[day])return {v:srv.ship[day],src:'日報'};
@@ -153,8 +158,11 @@ function render(){
   MAIN.forEach(function(k){var g=GOAL[k],s=sn?Math.max(0,sn.t[k]):0,p=Math.min(1,s/(g||1)),m=Math.min(1,pc[k]/(g||1));
     h+='<div class="g"><div>'+nm(k,20)+'</div><div class="bar"><i style="width:'+(p*100)+'%"></i><u style="left:calc('+(m*100)+'% - 1px)"></u></div><div class="n"><b>'+(sn?f(s):'–')+'</b> / '+f(g)+'</div></div>';});
   if(sn){var sy=0,sm=0,ss=0;STK.forEach(function(k){sy+=sn.y[k];sm+=sn.m[k];ss+=(srv.store?srv.store[k]:0);});
-    h+='<div class="loc">寄居 <b>'+f(sy)+'</b>・森林公園 <b>'+f(sm)+'</b>・店 <b>'+f(ss)+'</b> 袋</div>';}
-  h+='<div class="lg"><i></i>在庫（寄居＋森林公園＋店）<u></u>今日までの予定</div>';
+    h+='<div class="loc">寄居 <b>'+f(sy)+'</b>・森林公園 <b>'+f(sm)+'</b>・店 <b>'+f(ss)+'</b> 袋</div>';
+    var tpb=dayPlan(today),shipO={};Object.keys(CAP).forEach(function(k){shipO[k]=tpb[k]?tpb[k].n:0;});
+    var by=boxes(sn.y),bm=boxes(sn.m),bs=boxes(shipO)+BOX_FIX;
+    h+='<div class="loc">コンテナ 寄居 <b>'+by+'</b>・森林公園 <b>'+bm+'</b>・明日の出荷 <b>'+bs+'</b>（計 <b>'+(by+bm+bs)+'</b>）</div>';}
+  else h+='<div class="lg"><i></i>在庫（寄居＋森林公園＋店）<u></u>今日までの予定の位置</div>';
   if(LD)h+='<div class="warn" style="color:var(--amber)">店の在庫・出荷の数を読み込み中…（数秒で出ます）</div>';
   else if(srv.err)h+='<div class="warn">'+srv.err+'</div>';
   if(!st.start)h+='<div class="warn">始めの在庫が未入力です（「実績を入れる」の下で1回だけ）</div>';
@@ -208,7 +216,7 @@ function drawGraph(){
   var tabs=[['T','合計'],['99','99円'],['198','198円'],['398','398円'],['598','598円']];
   var h='<h3>在庫の山（12/13〜12/31）</h3><div class="tabs">'+tabs.map(function(t){return '<button class="'+(t[0]===k?'on':'')+'" onclick="PK.graph(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>'+g;
   h+='<div class="lg2"><span><b style="background:#9aa59e"></b>予定</span><span><b style="background:#2f7d4f;height:3px"></b>これまで</span><span><b style="border-top:2px dotted #2f7d4f;background:none"></b>この先の見込み</span></div>';
-  h+='<p>在庫＝寄居＋森林公園＋店。'+(k==='T'?'合計は198円の袋に直した数（重み÷2）。':'')+'予定の線は、12/25ごろに目標の山まで積み、年末に出して12/30にほぼ0になる形。緑の線が予定の線より上なら先行、下なら遅れ。'+(!st.start?'<br><b style="color:var(--red)">始めの在庫が未入力のため、在庫の線はまだ出ません。</b>':(!histLoaded?'<br>これまでの線を読み込み中…':''))+'</p>';
+  h+='<p>在庫＝寄居＋森林公園＋店。'+(k==='T'?'合計は198円の袋に直した数（重み÷2）。':'')+'予定の線は、12/25ごろに目標の山まで積み、年末に出して12/30にほぼ0になる形。緑の線が予定の線より上なら先行、下なら遅れ。メインの画面のバーのオレンジの線は「今日までの予定の位置」。'+(!st.start?'<br><b style="color:var(--red)">始めの在庫が未入力のため、在庫の線はまだ出ません。</b>':(!histLoaded?'<br>これまでの線を読み込み中…':''))+'</p>';
   h+='<div class="btns"><button onclick="PK.close()">閉じる</button></div>';
   open_(h);}
 window.PK={
@@ -230,7 +238,7 @@ window.PK={
   stock:function(){var hb=houseBefore(base()),sn=stockNow();
     var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>寄居・森林公園＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。出荷は寄居から引き、「森林公園から出荷」を入れた日はその数だけ森林公園から引きます。店＝各店の残り（日報アプリ）。</p>';
     if(!hb){h+='<p class="warn">始めの在庫が未入力です。</p>';}
-    else{h+='<table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
+    else{var by=boxes(hb.y),bm=boxes(hb.m);h+='<p><b>コンテナ</b>：寄居 '+by+'・森林公園 '+bm+'（在庫の袋÷入る数を商品ごとに切り上げ。99円60・198円40・398円20・598円20袋）</p><table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
       STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.y[k])+'</td><td>'+f(hb.m[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
       h+='</table>';
       var sns=Object.keys(srv.storeBy||{});if(sns.length){h+='<h3 style="margin-top:12px">店ごとの在庫</h3><table class="mt"><tr><th>店</th>';MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='</tr>';
