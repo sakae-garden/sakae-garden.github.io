@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261213-1">
+<meta name="sg-build" content="pack-20261213-2">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
   在庫はヤオコーだけ：始めの在庫（袋詰めが終わった時点のハウスの在庫・最初の1回だけ杉さんが入れる）
     ＋ 毎日の袋詰めの実績（杉さんが入れる）− 出荷（日報の「納品_」。まだ無い日は配達商品情報 getHaitatsu）
     ＋ 店の在庫（getYaokoZaiko の zan の合計）。
+  【2026-12-13 14:30 杉さん依頼】在庫を寄居・森林公園・ヤオコーの店に分ける。坂戸方面6店の出荷は森林公園から先に引く。寄居→森林公園へ運んだ数は実績で入れる。
   入れた数はこの端末だけに保存（localStorage）。計画の数は運営チャットの計算（確定版28・実績ペース・1人1時間 198円60袋）。
   数字は10袋単位で四捨五入して出す。
 -->
@@ -26,6 +27,7 @@
 .bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--amber)}
 .g .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.g .n b{font-size:13.5px}
 .lg{font-size:10.5px;color:var(--sub);margin-top:4px}.lg i{display:inline-block;width:10px;height:8px;background:var(--green);border-radius:2px;margin-right:2px}.lg u{display:inline-block;width:2px;height:10px;background:var(--amber);margin:0 3px -1px 6px}
+.loc{font-size:12px;margin-top:5px;color:var(--ink)}.loc b{font-size:13px}
 .warn{font-size:11.5px;color:var(--red);font-weight:700;margin-top:3px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:11px;color:var(--sub);font-weight:600;text-align:right;padding:2px 4px}th:first-child{text-align:left}
@@ -40,6 +42,7 @@ tr.sum td{border-top:2px solid var(--ink);font-weight:800}
 .sheet.on{display:flex}.sh{background:var(--card);width:100%;max-width:440px;border-radius:16px 16px 0 0;padding:12px;max-height:92vh;overflow:auto}
 .sh h3{margin:0 0 6px;font-size:15px}.sh p{margin:0 0 8px;font-size:12px;color:var(--sub)}
 .f{display:grid;grid-template-columns:1fr 80px 96px;gap:6px;align-items:center;margin-top:4px;font-size:13px}.f input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 8px}
+.f5{display:grid;grid-template-columns:1fr 44px 64px 64px 64px;gap:5px;align-items:center;margin-top:4px;font-size:12.5px}.f5.f3{grid-template-columns:1fr 90px 90px}.f5 input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 6px}.f5 .hd{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.15}
 .f .hd{font-size:11px;color:var(--sub);text-align:center}
 .sh .btns{position:sticky;bottom:0;background:var(--card);padding-top:6px}
 .mt th,.mt td{padding:3px 3px;font-size:11.5px;white-space:nowrap}.mt td:first-child{font-size:11.5px}
@@ -62,6 +65,12 @@ function pad(n){return String(n).padStart(2,'0');}
 function ymd(d){return '2026-12-'+pad(d);}
 var st={start:null,act:{}};
 try{var s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&s.act)st=s;}catch(e){}
+// 拠点を分けた形（y＝寄居・m＝森林公園・mv＝寄居→森林公園に移した数）にそろえる（前の形は寄居として読む）
+if(st.start&&st.start.v&&!st.start.y){st.start={d:st.start.d,y:st.start.v,m:{}};}
+Object.keys(st.act).forEach(function(d){var a=st.act[d];if(a&&!a.y&&!a.m&&!a.mv)st.act[d]={y:a,m:{},mv:{}};});
+var SAKA=['ワカバ','坂戸千代田','坂戸泉','東松山','一本松','長瀬'];  // 坂戸方面の6店＝森林公園の在庫から先に出す
+function isSaka(sn){for(var i=0;i<SAKA.length;i++)if(sn.indexOf(SAKA[i])>=0)return true;return false;}
+function shortName(sn){return sn.replace('ヤオコー','').replace(/店$/,'');}
 function save(){try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}}
 var R={};D.rows.forEach(function(r){R[r.d]=r;});
 var now=new Date();var TD=(now.getFullYear()===2026&&now.getMonth()===11)?now.getDate():13;
@@ -69,7 +78,7 @@ var today=Math.min(30,Math.max(13,TD));var cur=today;
 // 目標：年末に詰めきれない分＝計画の前倒しの合計（12/25の夜に持っている分）
 var GOAL={};ORDER.forEach(function(k){var c=0;for(var d=13;d<=25;d++)c+=R[d].p[k]-R[d].n[k];GOAL[k]=Math.max(0,c);});
 // ---- サーバの数（ヤオコーだけ）----
-var srv={ship:{},est:{},store:null,hDate:null,ok:false,err:''};
+var srv={ship:{},est:{},store:null,storeBy:{},hDate:null,ok:false,err:''};
 function keyOf(lbl){var m=String(lbl).replace('臨#','').match(/¥(\d+)/);if(!m)return null;var v=m[1];
   return {'99':'99','198':'198','258':'198','398':'398','498':'398','598':'598','980':'980','798':'798','360':'360','298':'298'}[v]||null;}
 function zero(){var o={};STK.forEach(function(k){o[k]=0;});return o;}
@@ -86,34 +95,38 @@ function load(){
   ]).then(function(res){
     var g=res[0],h=res[1],z=res[2];srv.ship={};srv.est={};
     if(g&&g.dates)Object.keys(g.dates).forEach(function(dt){var day=+dt.slice(8,10);if(dt.slice(0,7)!=='2026-12')return;
-      var o=zero(),any=false;var stores=g.dates[dt];
-      Object.keys(stores).forEach(function(sn){if(sn.indexOf('ヤオコー')!==0)return;(stores[sn].items||[]).forEach(function(it){
-        if(String(it.label).indexOf('納品_')!==0)return;var k=keyOf(it.label);if(!k)return;o[k]+=(+it.value||0);any=true;});});
+      var o={sk:zero(),ot:zero()},any=false;var stores=g.dates[dt];
+      Object.keys(stores).forEach(function(sn){if(sn.indexOf('ヤオコー')!==0)return;var gp=isSaka(sn)?'sk':'ot';(stores[sn].items||[]).forEach(function(it){
+        if(String(it.label).indexOf('納品_')!==0)return;var k=keyOf(it.label);if(!k)return;o[gp][k]+=(+it.value||0);any=true;});});
       if(any)srv.ship[day]=o;});
     if(h&&h.items){var lu=String(h.lastUpdated||'');var dd=new Date(lu.replace(' ','T')+'+09:00');
       if(!isNaN(dd)){var hd=new Date(dd.getTime()+(dd.getHours()>=12?86400000:0));
-        if(hd.getMonth()===11){srv.hDate=hd.getDate();var o=zero();
-          Object.keys(h.items).forEach(function(sn){if(sn.indexOf('ヤオコー')!==0)return;var it=h.items[sn]||{};
-            ['prices','extras'].forEach(function(g2){var m=it[g2]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k)o[k]+=(+m[lb]||0);});});});
+        if(hd.getMonth()===11){srv.hDate=hd.getDate();var o={sk:zero(),ot:zero()};
+          Object.keys(h.items).forEach(function(sn){if(sn.indexOf('ヤオコー')!==0)return;var it=h.items[sn]||{},gp=isSaka(sn)?'sk':'ot';
+            ['prices','extras'].forEach(function(g2){var m=it[g2]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k)o[gp][k]+=(+m[lb]||0);});});});
           if(!srv.ship[srv.hDate])srv.est[srv.hDate]=o;}}}
-    if(z&&z.success&&z.items){var o=zero();Object.keys(z.items).forEach(function(sn){var m=z.items[sn]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k)o[k]+=(+(m[lb]&&m[lb].zan)||0);});});srv.store=o;}
+    if(z&&z.success&&z.items){var o=zero();srv.storeBy={};Object.keys(z.items).forEach(function(sn){var m=z.items[sn]||{},b=zero();Object.keys(m).forEach(function(lb){var k=keyOf(lb);if(k){var v=+(m[lb]&&m[lb].zan)||0;o[k]+=v;b[k]+=v;}});srv.storeBy[sn]=b;});srv.store=o;}
     srv.ok=!!(g||h||z);srv.err=(g&&h&&z)?'':'読めなかった数があります（開き直すと読み直します）';
     render();
   });
 }
-function shipOf(day){ // その日の出荷（日報の納品。無ければ配達商品情報。どちらも無ければ計画）
+function tot(g){var o=zero();STK.forEach(function(k){o[k]=g.sk[k]+g.ot[k];});return o;}
+function shipOf(day){ // その日の出荷（日報の納品。無ければ配達商品情報。どちらも無ければ計画＝全部寄居から）
   if(srv.ship[day])return {v:srv.ship[day],src:'日報'};
   if(srv.est[day])return {v:srv.est[day],src:'配達商品情報'};
-  var o=zero(),r=R[day-1];if(r&&r.n)STK.forEach(function(k){o[k]=r.n[k]||0;});return {v:o,src:'計画'};}
-// day の朝（その日の出荷が出た後・その日の袋詰めの前）のハウスの在庫
+  var o={sk:zero(),ot:zero()},r=R[day-1];if(r&&r.n)STK.forEach(function(k){o.ot[k]=r.n[k]||0;});return {v:o,src:'計画'};}
+// day の朝（その日の出荷が出た後・その日の袋詰めの前）の寄居・森林公園の在庫。坂戸方面6店の出荷は森林公園から先に出す
 function houseBefore(day){
-  if(!st.start)return null;var s={};STK.forEach(function(k){s[k]=+(st.start.v[k]||0);});var missing=[];
-  for(var x=st.start.d+1;x<=day;x++){var sh=shipOf(x).v;STK.forEach(function(k){s[k]-=sh[k];});
-    if(x<day){var a=st.act[x];if(a)STK.forEach(function(k){if(a[k]!=null)s[k]+=+a[k];});else missing.push(x);}}
-  return {s:s,missing:missing};}
+  if(!st.start)return null;var y={},m={};STK.forEach(function(k){y[k]=+(st.start.y[k]||0);m[k]=+((st.start.m||{})[k]||0);});var missing=[];
+  for(var x=st.start.d+1;x<=day;x++){var sh=shipOf(x).v;
+    STK.forEach(function(k){var fromM=Math.min(Math.max(0,m[k]),sh.sk[k]);m[k]-=fromM;y[k]-=(sh.sk[k]-fromM)+sh.ot[k];});
+    if(x<day){var a=st.act[x];if(a)STK.forEach(function(k){y[k]+=+((a.y||{})[k]||0)-(+((a.mv||{})[k]||0));m[k]+=+((a.m||{})[k]||0)+(+((a.mv||{})[k]||0));});else missing.push(x);}}
+  var s={};STK.forEach(function(k){s[k]=y[k]+m[k];});
+  return {s:s,y:y,m:m,missing:missing};}
 function base(){return st.act[today]&&today<30?today+1:today;} // 今日の実績が入ったら「明日の出荷分を引いた後」で見る
-function stockNow(){ // 在庫＝ハウス＋店（今日の実績が入る前は今朝、入った後は明日の出荷分を引いた残り）
-  var hb=houseBefore(base());if(!hb)return null;var t={};STK.forEach(function(k){t[k]=hb.s[k]+(srv.store?srv.store[k]:0);});return {t:t,h:hb.s,missing:hb.missing};}
+function stockNow(){ // 在庫＝寄居＋森林公園＋ヤオコーの店
+  var hb=houseBefore(base());if(!hb)return null;var t={};STK.forEach(function(k){t[k]=hb.s[k]+(srv.store?srv.store[k]:0);});
+  return {t:t,h:hb.s,y:hb.y,m:hb.m,missing:hb.missing};}
 function planCum(d){var s={};ORDER.forEach(function(k){var c=0;for(var x=13;x<=Math.min(d,25);x++)c+=R[x].p[k]-R[x].n[k];s[k]=Math.max(0,c);});return s;}
 function adjPlan(){ // 今日〜12/25の追加：目標−今の在庫を、残りの前倒しの日に計画の割合で配る
   var sn=stockNow(),out={};
@@ -125,8 +138,8 @@ function adjPlan(){ // 今日〜12/25の追加：目標−今の在庫を、残�
   return out;}
 function dayPlan(d){var ad=adjPlan(),r=R[d],o={};
   ORDER.forEach(function(k){var n=r.n[k];
-    if(d===today&&STK.indexOf(k)>=0&&srv.est[d+1])n=srv.est[d+1][k];  // 明日の配達商品情報が入っていればそれを通常に
-    if(d===today&&STK.indexOf(k)>=0&&srv.ship[d+1])n=srv.ship[d+1][k];
+    if(d===today&&STK.indexOf(k)>=0&&srv.est[d+1])n=tot(srv.est[d+1])[k];  // 明日の配達商品情報が入っていればそれを通常に
+    if(d===today&&STK.indexOf(k)>=0&&srv.ship[d+1])n=tot(srv.ship[d+1])[k];
     var e=ad[d][k];o[k]={n:n,e:e,t:Math.max(0,n+e)};});return o;}
 function render(){
   var r=R[cur],tp=dayPlan(cur),sn=stockNow(),pc=planCum(base()-1);
@@ -134,7 +147,9 @@ function render(){
   h+='<div class="card"><div class="h">年末に詰めきれない分の前倒し<span>今の在庫 / 目標</span></div>';
   MAIN.forEach(function(k){var g=GOAL[k],s=sn?Math.max(0,sn.t[k]):0,p=Math.min(1,s/(g||1)),m=Math.min(1,pc[k]/(g||1));
     h+='<div class="g"><div>'+nm(k,20)+'</div><div class="bar"><i style="width:'+(p*100)+'%"></i><u style="left:calc('+(m*100)+'% - 1px)"></u></div><div class="n"><b>'+(sn?f(s):'–')+'</b> / '+f(g)+'</div></div>';});
-  h+='<div class="lg"><i></i>在庫（ハウス＋店）<u></u>今日までの予定の位置</div>';
+  if(sn){var sy=0,sm=0,ss=0;STK.forEach(function(k){sy+=sn.y[k];sm+=sn.m[k];ss+=(srv.store?srv.store[k]:0);});
+    h+='<div class="loc">寄居 <b>'+f(sy)+'</b>・森林公園 <b>'+f(sm)+'</b>・店 <b>'+f(ss)+'</b> 袋</div>';}
+  h+='<div class="lg"><i></i>在庫（寄居＋森林公園＋店）<u></u>今日までの予定</div>';
   if(!st.start)h+='<div class="warn">始めの在庫が未入力です（「実績を入れる」の下で1回だけ）</div>';
   else if(sn&&sn.missing.length)h+='<div class="warn">袋詰めの実績が未入力：'+sn.missing.map(function(x){return '12/'+x;}).join('・')+'</div>';
   else if(srv.err)h+='<div class="warn">'+srv.err+'</div>';
@@ -152,24 +167,29 @@ function open_(h){$('sh').innerHTML=h;$('sheet').classList.add('on');}
 function close_(){$('sheet').classList.remove('on');}
 window.PK={
   mv:function(x){cur=Math.min(30,Math.max(13,cur+x));render();},
-  act:function(){var a=st.act[cur]||{},tp=dayPlan(cur);
-    var h='<h3>12/'+cur+' 袋詰めの実績（詰めた袋の数）</h3><p>その日に詰めた数。ヤオコーの分が在庫に入ります。</p><div class="f"><div></div><div class="hd">予定</div><div class="hd">詰めた数</div>';
-    ORDER.forEach(function(k){if(r10(tp[k].t)===0&&a[k]==null)return;h+='<div>'+nm(k,cur)+'</div><div style="text-align:right">'+f(tp[k].t)+'</div><input inputmode="numeric" id="a'+k+'" value="'+(a[k]!=null?a[k]:'')+'">';});
+  act:function(){var a=st.act[cur]||{y:{},m:{},mv:{}},tp=dayPlan(cur);function v(o,k){return (o&&o[k]!=null)?o[k]:'';}
+    var h='<h3>12/'+cur+' 袋詰めの実績</h3><p>その日に詰めた袋の数（拠点ごと）。寄居から森林公園へ運んだ袋は「移した」に。ヤオコーの分が在庫に入ります。</p><div class="f5"><div></div><div class="hd">予定</div><div class="hd">寄居で<br>詰めた</div><div class="hd">森林公園<br>で詰めた</div><div class="hd">寄居→<br>森林公園</div>';
+    ORDER.forEach(function(k){var has=(a.y&&a.y[k]!=null)||(a.m&&a.m[k]!=null)||(a.mv&&a.mv[k]!=null);if(r10(tp[k].t)===0&&!has)return;var mvOK=STK.indexOf(k)>=0;
+      h+='<div>'+nm(k,cur)+'</div><div style="text-align:right">'+f(tp[k].t)+'</div><input inputmode="numeric" id="ay'+k+'" value="'+v(a.y,k)+'"><input inputmode="numeric" id="am'+k+'" value="'+v(a.m,k)+'">'+(mvOK?'<input inputmode="numeric" id="av'+k+'" value="'+v(a.mv,k)+'">':'<div></div>');});
     h+='</div>';
-    var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のハウスのヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。')+'</p><div class="f"><div></div><div></div><div class="hd">在庫</div>';
-    STK.forEach(function(k){h+='<div>'+nm(k,20)+'</div><div></div><input inputmode="numeric" id="i'+k+'" value="'+(s0&&s0.v[k]!=null?s0.v[k]:'')+'">';});
+    var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。店の在庫は入れなくてよい（自動）。')+'</p><div class="f5 f3"><div></div><div class="hd">寄居</div><div class="hd">森林公園</div>';
+    STK.forEach(function(k){h+='<div>'+nm(k,20)+'</div><input inputmode="numeric" id="iy'+k+'" value="'+(s0?v(s0.y,k):'')+'"><input inputmode="numeric" id="im'+k+'" value="'+(s0?v(s0.m,k):'')+'">';});
     h+='</div><div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.saveAct()">保存する</button></div>';open_(h);},
-  saveAct:function(){var a={};ORDER.forEach(function(k){var e=$('a'+k);if(e&&e.value!=='')a[k]=+e.value;});
-    if(Object.keys(a).length)st.act[cur]=a;else delete st.act[cur];
-    var v={},any=false;STK.forEach(function(k){var e=$('i'+k);if(e&&e.value!==''){v[k]=+e.value;any=true;}});
-    if(any)st.start={d:st.start?st.start.d:cur,v:v};else st.start=null;
+  saveAct:function(){var a={y:{},m:{},mv:{}},any=false;
+    ORDER.forEach(function(k){[['ay','y'],['am','m'],['av','mv']].forEach(function(p){var e=$(p[0]+k);if(e&&e.value!==''){a[p[1]][k]=+e.value;any=true;}});});
+    if(any)st.act[cur]=a;else delete st.act[cur];
+    var y={},m={},anyS=false;STK.forEach(function(k){var e=$('iy'+k),e2=$('im'+k);if(e&&e.value!==''){y[k]=+e.value;anyS=true;}if(e2&&e2.value!==''){m[k]=+e2.value;anyS=true;}});
+    if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m};else st.start=null;
     save();close_();load();},
   stock:function(){var hb=houseBefore(base()),sn=stockNow();
-    var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>ハウス＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。店＝各店の残り（日報アプリの店舗在庫）。</p>';
+    var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>寄居・森林公園＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。坂戸方面6店の出荷は森林公園から先に引きます。店＝各店の残り（日報アプリ）。</p>';
     if(!hb){h+='<p class="warn">始めの在庫が未入力です。</p>';}
-    else{h+='<table class="mt"><tr><th>商品</th><th>ハウス</th><th>店</th><th>合計</th></tr>';
-      STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.s[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
-      h+='</table><p style="margin-top:8px">出荷の数のもと：';var src=[];for(var x=st.start.d+1;x<=base();x++)src.push('12/'+x+' '+shipOf(x).src);h+=(src.join('・')||'—')+'</p>';}
+    else{h+='<table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
+      STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.y[k])+'</td><td>'+f(hb.m[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
+      h+='</table>';
+      var sns=Object.keys(srv.storeBy||{});if(sns.length){h+='<h3 style="margin-top:12px">店ごとの在庫</h3><table class="mt"><tr><th>店</th>';MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='</tr>';
+        sns.forEach(function(sn){h+='<tr><td>'+shortName(sn)+(isSaka(sn)?' ※':'')+'</td>';MAIN.forEach(function(k){h+='<td>'+(srv.storeBy[sn][k]||0)+'</td>';});h+='</tr>';});h+='</table><p style="margin-top:4px">※＝坂戸方面（森林公園から先に出す店）</p>';}
+      h+='<p style="margin-top:8px">出荷の数のもと：';var src=[];for(var x=st.start.d+1;x<=base();x++)src.push('12/'+x+' '+shipOf(x).src);h+=(src.join('・')||'—')+'</p>';}
     h+='<div class="btns"><button onclick="PK.close()">閉じる</button></div>';open_(h);},
   month:function(){var ad=adjPlan();
     var h='<h3>12月の一覧（追加で詰める袋）</h3><p>緑＝年末用に追加で詰める数、青＝前倒しの在庫から出す数。10袋単位。</p><div class="scr"><table class="mt"><tr><th>日</th><th>人</th>';
