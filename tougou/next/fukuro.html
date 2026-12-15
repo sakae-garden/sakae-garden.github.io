@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261215-23">
+<meta name="sg-build" content="fukuro-20261215-24">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -76,6 +76,9 @@
   直し23（2026-12-15 指示 1100。杉さん承認 10:58）：栽培舎の棚に「ふつう｜芽かき」の表示の切り替え（端末に覚える sg.fukuro.vmode）。
     「芽かき」では、芽かき予定の帯と同じ数え方（mekakiDue）の面だけ色を残し、遅れ・今日＝赤い太枠、明日＝灰青の点線＋下に札。それ以外は薄く。
     しま・%の札・芽かき済みの三角は出さない。面の大きさ・並びは変えない。帯の項目を押すと「芽かき」に切り替わる
+  直し24（2026-12-15 指示 1112。杉さん承認 11:09）：ボタンを「全体｜芽かき」に。「芽かき」で薄く（グレーに）するのは芽かき済みの面だけ＋真ん中に緑の丸「✓済」。
+    1番のまだの面は色そのまま：遅れ・今日・明日＝枠＋札（直し23のまま）、芽かきの日が明後日以降＝枠なし・小さな札「あと○日」。
+    2番・3番・休養・予約・空は「全体」と同じ見え方（芽かきの札なし）。芽かき済みは面ごとの印（progress.mekaki）なので、斜め分けの面も両方同じ扱い
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -376,16 +379,26 @@ body.picking .f.np{opacity:.3}
 .vseg button+button{border-left:1px solid #9ca3af}
 .vseg .on{background:#2f5d3a;color:#fff}
 @media (max-width:350px){.sumr .sum{padding-left:12px;font-size:12px}.sumr .sum b{font-size:18px}.vseg button{padding:0 6px;font-size:12px}}
-.f.mdim{opacity:.25}
-.f.mdim.pk{opacity:.7}
+/* 直し24：芽かき済み＝グレー＋真ん中の「✓済」。まだ先＝小さな札「あと○日」 */
+.f.mdone{background:#e5e7eb!important}
+.f.mdone b,.f.mdone s{color:#a1a1aa;text-shadow:none}
+.f.mdone .kz,.f.mdone .sk,.f.mdone .old,.f.mdone .bn{opacity:.35}
+.f .mdn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;width:34px;max-width:90%;aspect-ratio:1/1;border-radius:50%;background:#15803d;color:#fff;font-style:normal;font-weight:700;font-size:11px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}
+.f .mdn span{font-size:15px;line-height:1}
+.tleg .mwk.d{box-shadow:none;background:#e5e7eb;opacity:1;position:relative}
+.tleg .mwk.d::after{content:'✓';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#15803d;color:#fff;font-size:8px;font-style:normal;font-weight:700;line-height:11px;text-align:center}
+.tleg .mws{width:auto;height:auto;padding:0 2px;border-radius:4px;font-size:10px;font-style:normal;font-weight:600;line-height:14px;color:#374151;background:#fff;box-shadow:0 0 0 1px #9ca3af}
 .f .mwf{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 3px #dc2626,inset 0 0 0 4px #fff}
 .f .mwf.tmrw{box-shadow:none;border:2.5px dashed #475569}
 .f .mwl{position:relative;z-index:3;margin-top:2px;padding:0 3px;border-radius:4px;font-size:11px;font-weight:700;font-style:normal;line-height:15px;white-space:nowrap;background:#dc2626;color:#fff;box-shadow:0 0 0 1px #fff}
 .f .mwl.today{background:#fff;color:#dc2626;box-shadow:0 0 0 1.5px #dc2626}
 .f .mwl.tmrw{background:#fff;color:#475569;box-shadow:0 0 0 1px #475569}
+/* 直し24：面の幅が狭い（寄居 約29px・320px幅で約25px）ので、札が面からはみ出さないように詰める */
+.f .mwl{padding:0 1px;max-width:calc(100% - 2px);letter-spacing:-.5px}
+@media (max-width:350px){.f .mwl{font-size:10px}}
+.f .mwl.soon{background:rgba(255,255,255,.9);color:#374151;font-size:10px;font-weight:600;line-height:11px;padding:1px;text-align:center;box-shadow:0 0 0 1px #9ca3af}
 .tleg .mwk{width:16px;height:14px;box-sizing:border-box;box-shadow:inset 0 0 0 2.5px #dc2626;background:#fff}
 .tleg .mwk.t{box-shadow:none;border:2px dashed #475569}
-.tleg .mwk.d{box-shadow:none;background:#bbb;opacity:.35}
 </style>
 </head>
 <body>
@@ -404,7 +417,7 @@ body.picking .f.np{opacity:.3}
   <button type="button" class="kariw" id="kariBand" hidden></button>
   <div class="seg" id="roomSeg"></div>
   <div class="mkb" id="mkBand" hidden></div>
-  <div class="sumr"><div class="sum" id="tanaSum"></div><div class="vseg" id="vSeg"><button type="button" data-v="n">ふつう</button><button type="button" data-v="mk">芽かき</button></div></div>
+  <div class="sumr"><div class="sum" id="tanaSum"></div><div class="vseg" id="vSeg"><button type="button" data-v="n">全体</button><button type="button" data-v="mk">芽かき</button></div></div>
   <div class="msg" id="tanaMsg"></div>
   <div class="pwrap"><div class="pager" id="pager"></div><div class="loading" id="tanaLoad" hidden>読み込み中…</div></div>
   <div class="pg" id="pg"></div>
@@ -790,10 +803,11 @@ body.picking .f.np{opacity:.3}
       if (!pickable(recs)) sel += ' np';
       else { sel += st.pick.sel.indexOf(room + '|' + name) >= 0 ? ' pk' : ''; pd += '<i class="pkx"></i>'; }
     }
-    // 直し23：芽かきの表示。帯と同じ数え方の面だけ枠＋札、それ以外は薄く。しま・%・三角は出さない
-    var mw = st.vmode === 'mk' ? st.mkW[room + '|' + name] || '' : null, mwl = '';
-    if (mw === '') sel += ' mdim';
-    else if (mw) { pd += '<i class="mwf' + (mw === 'tmrw' ? ' tmrw' : '') + '"></i>'; mwl = '<i class="mwl ' + mw + '">' + MW_LAB[mw] + '</i>'; }
+    // 直し23・直し24：芽かきの表示。済み＝グレー＋✓済、遅れ・今日・明日＝枠＋札、まだ先＝「あと○日」。しま・%・三角は出さない
+    var mk = st.vmode === 'mk', ms = mk ? mkStateOf(room, name, recs) : null, mwl = '';
+    if (ms && ms.w === 'done') { sel += ' mdone'; pd += '<i class="mdn"><span>✓</span>済</i>'; }
+    else if (ms && ms.w === 'soon') mwl = '<i class="mwl soon">あと<br>' + ms.n + '日</i>';   // 面の幅に収めるため2行
+    else if (ms) { pd += '<i class="mwf' + (ms.w === 'tmrw' ? ' tmrw' : '') + '"></i>'; mwl = '<i class="mwl ' + ms.w + '">' + MW_LAB[ms.w] + '</i>'; }
     if (!g.length) return '<div class="f empty' + sel + '"' + attr + '">' + pd + '<s>空</s></div>';
     if (isResv(recs)) {   // 袋出し予約（予約の面にはほかの記録を足せない）
       return '<div class="f resv' + sel + '"' + attr + '">' + pd + (isSakae(recs) ? SK : '') + '<b>' + parts(g[0].date)[2] + '<small>日</small></b><s>' + g.reduce(function (s, x) { return s + x.count; }, 0) + '個</s></div>';
@@ -802,7 +816,7 @@ body.picking .f.np{opacity:.3}
     var kz = kzHtml(g), hk = isSakae(recs) ? ' hk' : '';
     // 「栄」の札は栄の側の角に（右下。栄が左上の半分だけなら左上）
     var sk = !hk ? '' : g.length > 1 && g[0].sk && !g[1].sk ? SK.replace('"sk"', '"sk tl"') : SK;
-    var k = mw != null ? { ov: '', lab: mwl, me: '' } : krHtml(progOf(recs), base);   // 直し12・直し23（芽かきの表示は札だけ）
+    var k = mk ? { ov: '', lab: mwl, me: '' } : krHtml(progOf(recs), base);   // 直し12・直し23（芽かきの表示は札だけ）
     var bh = banHtml(banOf(recs)), hb = (bh ? ' hb' : '') + (k.me ? ' mke' : '');   // 直し16・直し22（三角の分だけ文字を下げる）
     if (g.length === 1) {
       return '<div class="f' + hk + hb + sel + '"' + attr + 'background:' + colorOf(g[0].date) + '">' + kz + k.ov + pd + old + sk + k.me + bh +
@@ -896,7 +910,7 @@ body.picking .f.np{opacity:.3}
       if (dayNo(base) - dayNo(x.date) > OLD_DAYS) anyOld = true;
     });
     if (st.vmode === 'mk') {   // 直し23：芽かきの表示の凡例
-      $('tleg').innerHTML = '<span><i class="mwk"></i>赤枠＝遅れ・今日</span><span><i class="mwk t"></i>点線＝明日</span><span><i class="mwk d"></i>薄い＝対象外・済み</span>';
+      $('tleg').innerHTML = '<span><i class="mwk"></i>赤枠＝遅れ・今日</span><span><i class="mwk t"></i>点線＝明日</span><span><i class="mws">あと○日</i>＝まだ先</span><span><i class="mwk d"></i>グレー＋✓済＝芽かき済み</span>';
       $('kleg').innerHTML = '';
       return;
     }
@@ -954,6 +968,18 @@ body.picking .f.np{opacity:.3}
       (m[w] || []).forEach(function (g) { g.faces.forEach(function (k) { if (!out[k] || MW_RANK[w] > MW_RANK[out[k]]) out[k] = w; }); });
     });
     return out;
+  }
+  /** 直し24：芽かきの表示での面の状態。1番の記録がある面だけ { w: done／late／today／tmrw／soon, n: あと何日 }。
+   *  2番・3番・休養・予約・空は null（「全体」と同じ見え方） */
+  function mkStateOf(room, name, recs) {
+    if (!recs || !recs.length || isResv(recs)) return null;
+    var one = recs.filter(function (x) { return !x.reserve && !BAN[x.ban]; });
+    if (!one.length) return null;
+    var p = progOf(recs); if (p && p.mekaki) return { w: 'done' };
+    var w = st.mkW[room + '|' + name]; if (w) return { w: w };
+    var now = dayNo(C.ymd(C.now())), n = Infinity;
+    one.forEach(function (x) { n = Math.min(n, dayNo(x.date) + (x.kinsho === SAKAE ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS) - now); });
+    return n >= 2 && n < Infinity ? { w: 'soon', n: n } : null;
   }
   function mekakiDue(d) {
     var out = { today: [], late: [], tmrw: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
