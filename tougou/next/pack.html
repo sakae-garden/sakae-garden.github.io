@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261215-10">
+<meta name="sg-build" content="pack-20261215-11">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -9,7 +9,8 @@
     ＋ 毎日の袋詰めの実績（杉さんが入れる）− 出荷（日報の「納品_」。まだ無い日は配達商品情報 getHaitatsu）
     ＋ 店の在庫（getYaokoZaiko の zan の合計）。
   【2026-12-13 14:30 杉さん依頼】在庫を寄居・森林公園・ヤオコーの店に分ける。出荷は寄居から引く（15:20 杉さん：森林公園から積んだ数は手で入れる）。寄居→森林公園へ運んだ数も実績で入れる。
-  入れた数はこの端末だけに保存（localStorage）。計画の数は運営チャットの計算（確定版28・実績ペース・人ごとの1時間の袋数〈12/14 杉さん：高橋・石塚・野口＝1時間に198円80袋、大橋・吉田・須山64、新保・根岸・齋藤48、福島40〉）。
+  入れた数はこの端末（localStorage）と、サーバー（nippo-api packSave → 袋詰め記録シートのタブ「袋詰め在庫_保存」「袋詰め在庫_表」）に保存（2026-12-15 指示 2100）。
+  開いたとき packGet を読み、サーバーの savedAt が新しければサーバーの中身を使う（端末の前の中身は sg-pack12-v1-bak-<時刻> に控える）。サーバーが空か端末のほうが新しければ端末の中身を送る。計画の数は運営チャットの計算（確定版28・実績ペース・人ごとの1時間の袋数〈12/14 杉さん：高橋・石塚・野口＝1時間に198円80袋、大橋・吉田・須山64、新保・根岸・齋藤48、福島40〉）。
   数字は10袋単位で四捨五入して出す。
 -->
 <style>
@@ -48,6 +49,7 @@ tr.sum td{border-top:2px solid var(--ink);font-weight:800}
 .mt th,.mt td{padding:3px 3px;font-size:11.5px;white-space:nowrap}.mt td:first-child{font-size:11.5px}
 .mt tr.cur td{background:var(--amberL)}.ok{color:var(--green);font-weight:800}.ng{color:var(--red);font-weight:800}
 .scr{overflow-x:auto}.tabs{display:flex;gap:4px;margin:2px 0 6px}.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;height:30px;font-size:12px;font-weight:700;color:var(--ink)}.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sync{font-size:10.5px;color:var(--sub);text-align:right;margin:2px 2px 0}.sync.ng{color:var(--red);font-weight:700}
 .lg2{display:flex;gap:12px;font-size:11px;color:var(--sub);margin:4px 0}.lg2 b{display:inline-block;width:16px;height:2px;margin-right:4px;vertical-align:middle}.muted{color:var(--sub)}
 </style></head><body><div class="wrap" id="app"></div>
 <div class="sheet" id="sheet"><div class="sh" id="sh"></div></div>
@@ -67,12 +69,36 @@ function ymd(d){return '2026-12-'+pad(d);}
 var st={start:null,act:{}};
 try{var s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&s.act)st=s;}catch(e){}
 // 拠点を分けた形（y＝寄居・m＝森林公園・mv＝寄居→森林公園に移した数）にそろえる（前の形は寄居として読む）
-if(st.start&&st.start.v&&!st.start.y){st.start={d:st.start.d,y:st.start.v,m:{}};}
-Object.keys(st.act).forEach(function(d){var a=st.act[d];if(a&&!a.y&&!a.m&&!a.mv)st.act[d]={y:a,m:{},mv:{}};});
+function norm(st){if(st.start&&st.start.v&&!st.start.y){st.start={d:st.start.d,y:st.start.v,m:{}};}
+  Object.keys(st.act).forEach(function(d){var a=st.act[d];if(a&&!a.y&&!a.m&&!a.mv)st.act[d]={y:a,m:{},mv:{}};});return st;}
+norm(st);
+// ---- サーバーへの保存（packSave／packGet）----
+var DEV=(function(){try{var d=localStorage.getItem('sg-pack12-dev');if(!d){d='pk-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);localStorage.setItem('sg-pack12-dev',d);}return d;}catch(e){return 'pk-nols';}})();
+var sync={s:'chk',at:''};  // chk＝確かめ中・ok＝保存済み・ng＝保存できていない
+function hasData(s){return !!(s&&(s.start||Object.keys(s.act||{}).length));}
+function fmtAt(iso){var d=new Date(iso);if(isNaN(d))return '';return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+function syncHtml(){return sync.s==='ok'?'サーバーに保存済み '+fmtAt(sync.at):sync.s==='ng'?'サーバーに保存できていません':sync.s==='none'?'サーバーにはまだ何も保存されていません':'サーバーを確かめ中…';}
+function showSync(){var e=$('sync');if(e){e.textContent=syncHtml();e.className='sync'+(sync.s==='ng'?' ng':'');}}
+var pushSeq=0;
+function pushSrv(){if(!hasData(st)&&!st.savedAt)return;var my=++pushSeq,at=st.savedAt,p={state:JSON.stringify(st),device:DEV,savedAt:at};
+  runApi('packSave',p).then(function(r){if(r&&r.success)return r;throw new Error('ng');}).catch(function(){return runApi('packSave',p);})
+  .then(function(r){if(my!==pushSeq)return;sync=(r&&r.success)?{s:'ok',at:at}:{s:'ng',at:''};showSync();},function(){if(my!==pushSeq)return;sync={s:'ng',at:''};showSync();});}
+function initSync(){runApi('packGet',{device:DEV}).catch(function(){return runApi('packGet',{device:DEV});}).then(function(r){
+    if(!r||!r.success){sync={s:'ng',at:''};showSync();return;}
+    var sAt=r.savedAt||'',lAt=st.savedAt||'';
+    if(r.state&&r.state.act&&(!lAt||sAt>lAt)){  // サーバーのほうが新しい → サーバーの中身を使う（端末の前の中身は控える）
+      try{if(hasData(st))localStorage.setItem(LS+'-bak-'+Date.now(),JSON.stringify(st));}catch(e){}
+      st=norm(r.state);try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}
+      sync={s:'ok',at:sAt};load();return;}
+    if(hasData(st)&&(!r.state||lAt>sAt)){  // サーバーが空か端末のほうが新しい → 端末の中身を送る（端末は消さない）
+      if(!st.savedAt){st.savedAt=new Date().toISOString();try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}}
+      sync={s:'chk',at:''};showSync();pushSrv();return;}
+    sync=r.state?{s:'ok',at:sAt}:{s:'none',at:''};showSync();
+  },function(){sync={s:'ng',at:''};showSync();});}
 var SAKA=['ワカバ','坂戸千代田','坂戸泉','東松山','一本松','長瀬'];  // 坂戸方面の6店＝森林公園の在庫から先に出す
 function isSaka(sn){for(var i=0;i<SAKA.length;i++)if(sn.indexOf(SAKA[i])>=0)return true;return false;}
 function shortName(sn){return sn.replace('ヤオコー','').replace(/店$/,'');}
-function save(){try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}}
+function save(){st.savedAt=new Date().toISOString();try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}sync={s:'chk',at:''};showSync();pushSrv();}
 var R={};D.rows.forEach(function(r){R[r.d]=r;});
 var now=new Date();var TD=(now.getFullYear()===2026&&now.getMonth()===11)?now.getDate():13;
 var today=Math.min(30,Math.max(13,TD));var cur=today;
@@ -160,7 +186,7 @@ function dayPlan(d){var ad=adjPlan(),r=R[d],o={};
 function render(){
   var LD=!srv.loaded;
   var r=R[cur],tp=dayPlan(cur),sn=LD?null:stockNow(),pc=planCum(base()-1);
-  var h='<div class="top"><a href="../../index.html" aria-label="ホーム">⌂</a><button onclick="PK.mv(-1)">‹</button><div class="day"><b>12/'+cur+'（'+r.w+'）の袋詰め</b><small>'+r.ppl.length+'人：'+(r.ppl.join('・')||'—')+'</small></div><button onclick="PK.mv(1)">›</button></div>';
+  var h='<div class="top"><a href="../../index.html" aria-label="ホーム">⌂</a><button onclick="PK.mv(-1)">‹</button><div class="day"><b>12/'+cur+'（'+r.w+'）の袋詰め</b><small>'+r.ppl.length+'人：'+(r.ppl.join('・')||'—')+'</small></div><button onclick="PK.mv(1)">›</button></div><div id="sync" class="sync'+(sync.s==='ng'?' ng':'')+'">'+syncHtml()+'</div>';
   h+='<div class="card"><div class="h">年末に詰めきれない分の前倒し<span>今の在庫 / 目標</span></div>';
   MAIN.forEach(function(k){var g=GOAL[k],s=sn?Math.max(0,sn.t[k]):0,p=Math.min(1,s/(g||1)),m=Math.min(1,pc[k]/(g||1));
     h+='<div class="g"><div>'+nm(k,20)+'</div><div class="bar"><i style="width:'+(p*100)+'%"></i><u style="left:calc('+(m*100)+'% - 1px)"></u></div><div class="n"><b>'+(sn?f(s):'–')+'</b> / '+f(g)+'</div></div>';});
@@ -274,6 +300,6 @@ window.PK={
   close:close_
 };
 $('sheet').addEventListener('click',function(e){if(e.target.id==='sheet')close_();});
-load();
+load();initSync();
 })();
 </script></body></html>
