@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261214-8">
+<meta name="sg-build" content="pack-20261215-9">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -237,12 +237,15 @@ window.PK={
     h+='</div>';
     var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。店の在庫は入れなくてよい（自動）。')+'</p><div class="f5 f3"><div></div><div class="hd">寄居</div><div class="hd">森林公園</div>';
     STK.forEach(function(k){h+='<div>'+nm(k,20)+'</div><input inputmode="numeric" id="iy'+k+'" value="'+(s0?v(s0.y,k):'')+'"><input inputmode="numeric" id="im'+k+'" value="'+(s0?v(s0.m,k):'')+'">';});
-    h+='</div><div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.saveAct()">保存する</button></div>';open_(h);},
+    h+='</div>';if(s0&&s0.d!==cur)h+='<label style="display:block;margin-top:10px;padding:8px;border:1px solid #c33;border-radius:8px"><input type="checkbox" id="rc"> <b>12/'+cur+' に数え直した</b>（上の「始めの在庫」に、12/'+cur+' の袋詰めが終わった後に数えた数を全部入れ直してから、ここにチェックして保存。12/'+cur+' までの袋詰めの実績は計算に使わなくなります）</label>';
+    h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.saveAct()">保存する</button></div>';open_(h);},
   saveAct:function(){var a={y:{},m:{},mv:{},out:{}},any=false;
     ORDER.forEach(function(k){[['ay','y'],['am','m'],['av','mv'],['ao','out']].forEach(function(p){var e=$(p[0]+k);if(e&&e.value!==''){a[p[1]][k]=+e.value;any=true;}});});
     if(any)st.act[cur]=a;else delete st.act[cur];
     var y={},m={},anyS=false;STK.forEach(function(k){var e=$('iy'+k),e2=$('im'+k);if(e&&e.value!==''){y[k]=+e.value;anyS=true;}if(e2&&e2.value!==''){m[k]=+e2.value;anyS=true;}});
-    if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m};else st.start=null;
+    var rc=$('rc')&&$('rc').checked;
+    if(rc&&anyS){st.start={d:cur,y:y,m:m,rc:(st.start&&st.start.d)};Object.keys(st.act).forEach(function(d){if(+d<=cur)delete st.act[d];});}
+    else if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m};else st.start=null;
     save();close_();load();},
   stock:function(){var hb=houseBefore(base()),sn=stockNow();
     var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>寄居・森林公園＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。出荷は寄居から引き、「森林公園から出荷」を入れた日はその数だけ森林公園から引きます。店＝各店の残り（日報アプリ）。</p>';
