@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261215-9">
+<meta name="sg-build" content="pack-20261215-10">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -42,7 +42,7 @@ tr.sum td{border-top:2px solid var(--ink);font-weight:800}
 .sheet.on{display:flex}.sh{background:var(--card);width:100%;max-width:440px;border-radius:16px 16px 0 0;padding:12px;max-height:92vh;overflow:auto}
 .sh h3{margin:0 0 6px;font-size:15px}.sh p{margin:0 0 8px;font-size:12px;color:var(--sub)}
 .f{display:grid;grid-template-columns:1fr 80px 96px;gap:6px;align-items:center;margin-top:4px;font-size:13px}.f input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 8px}
-.f5{display:grid;grid-template-columns:1fr 38px 54px 54px 54px 54px;gap:4px;align-items:center;margin-top:4px;font-size:12.5px}.f5.f3{grid-template-columns:1fr 90px 90px}.f5 input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 6px}.f5 .hd{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.15}
+.f5{display:grid;grid-template-columns:1fr 38px 54px 54px 54px 54px;gap:4px;align-items:center;margin-top:4px;font-size:12.5px}.f5.f3{grid-template-columns:1fr 90px 90px}.f5.f4{grid-template-columns:1fr 52px 52px 52px 52px}.f5 input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 6px}.f5 .hd{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.15}
 .f .hd{font-size:11px;color:var(--sub);text-align:center}
 .sh .btns{position:sticky;bottom:0;background:var(--card);padding-top:6px}
 .mt th,.mt td{padding:3px 3px;font-size:11.5px;white-space:nowrap}.mt td:first-child{font-size:11.5px}
@@ -116,7 +116,7 @@ function load(){srv.loaded=false;render();
   });
 }
 // コンテナ1つに入る袋（杉さん 12/13）：99円60・198円40・398円20・598円20（980・798円も20で仮）
-var CAP={'99':60,'198':40,'398':20,'598':20,'980':20,'798':20};
+var CAP={'99':60,'198':40,'398':20,'598':15,'980':20,'798':20};
 // 出荷で毎日使う分：ヤオコーの傷・360円・298円＝3店で1ケース（13店で5）、ハーズ2（198・398で1ずつ）、たまや・やおとも2、直売所3（男衾・川本・岡部）
 var BOX_FIX=5+2+2+3;
 function boxes(o){var b=0;Object.keys(CAP).forEach(function(k){var v=o[k]||0;if(v>0)b+=Math.ceil(v/CAP[k]);});return b;}
@@ -235,22 +235,28 @@ window.PK={
     ORDER.forEach(function(k){var has=(a.y&&a.y[k]!=null)||(a.m&&a.m[k]!=null)||(a.mv&&a.mv[k]!=null)||(a.out&&a.out[k]!=null);if(r10(tp[k].t)===0&&!has)return;var mvOK=STK.indexOf(k)>=0;
       h+='<div>'+nm(k,cur)+'</div><div style="text-align:right">'+f(tp[k].t)+'</div><input inputmode="numeric" id="ay'+k+'" value="'+v(a.y,k)+'"><input inputmode="numeric" id="am'+k+'" value="'+v(a.m,k)+'">'+(mvOK?'<input inputmode="numeric" id="av'+k+'" value="'+v(a.mv,k)+'"><input inputmode="numeric" id="ao'+k+'" value="'+v(a.out,k)+'">':'<div></div><div></div>');});
     h+='</div>';
-    var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。店の在庫は入れなくてよい（自動）。')+'</p><div class="f5 f3"><div></div><div class="hd">寄居</div><div class="hd">森林公園</div>';
-    STK.forEach(function(k){h+='<div>'+nm(k,20)+'</div><input inputmode="numeric" id="iy'+k+'" value="'+(s0?v(s0.y,k):'')+'"><input inputmode="numeric" id="im'+k+'" value="'+(s0?v(s0.m,k):'')+'">';});
+    var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。店の在庫は入れなくてよい（自動）。')+'<br>コンテナの数と、半端なコンテナに入っている袋の数（端数）で入れます（1コンテナ：99円60・198円40・398円20・598円15袋）。</p><div class="f5 f4"><div></div><div class="hd">寄居<br>コンテナ</div><div class="hd">寄居<br>端数</div><div class="hd">森林公園<br>コンテナ</div><div class="hd">森林公園<br>端数</div>';
+    var sc=(s0&&s0.c)||{};function cv(loc,k,i){var c=sc[loc]&&sc[loc][k];if(c)return c[i];if(i===0&&s0&&s0[loc]&&s0[loc][k]!=null){return '';}return '';}
+    function hv(loc,k){var c=sc[loc]&&sc[loc][k];if(c)return c[1];return (s0&&s0[loc]&&s0[loc][k]!=null)?s0[loc][k]:'';}
+    STK.forEach(function(k){h+='<div>'+nm(k,20)+'<br><span style="font-size:10px;color:var(--sub)">'+CAP[k]+'袋/箱</span></div>'+
+      '<input inputmode="numeric" id="icy'+k+'" value="'+cv('y',k,0)+'"><input inputmode="numeric" id="iy'+k+'" value="'+hv('y',k)+'">'+
+      '<input inputmode="numeric" id="icm'+k+'" value="'+cv('m',k,0)+'"><input inputmode="numeric" id="im'+k+'" value="'+hv('m',k)+'">';});
+    h+='</div><div id="stot" style="font-size:12px;color:var(--sub);margin-top:4px"></div><div>';
     h+='</div>';if(s0&&s0.d!==cur)h+='<label style="display:block;margin-top:10px;padding:8px;border:1px solid #c33;border-radius:8px"><input type="checkbox" id="rc"> <b>12/'+cur+' に数え直した</b>（上の「始めの在庫」に、12/'+cur+' の袋詰めが終わった後に数えた数を全部入れ直してから、ここにチェックして保存。12/'+cur+' までの袋詰めの実績は計算に使わなくなります）</label>';
     h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.saveAct()">保存する</button></div>';open_(h);},
   saveAct:function(){var a={y:{},m:{},mv:{},out:{}},any=false;
     ORDER.forEach(function(k){[['ay','y'],['am','m'],['av','mv'],['ao','out']].forEach(function(p){var e=$(p[0]+k);if(e&&e.value!==''){a[p[1]][k]=+e.value;any=true;}});});
     if(any)st.act[cur]=a;else delete st.act[cur];
-    var y={},m={},anyS=false;STK.forEach(function(k){var e=$('iy'+k),e2=$('im'+k);if(e&&e.value!==''){y[k]=+e.value;anyS=true;}if(e2&&e2.value!==''){m[k]=+e2.value;anyS=true;}});
+    var y={},m={},c={y:{},m:{}},anyS=false;STK.forEach(function(k){[['y',y],['m',m]].forEach(function(p){var ec=$('ic'+p[0]+k),eh=$('i'+p[0]+k),cn=ec&&ec.value!==''?+ec.value:null,hs=eh&&eh.value!==''?+eh.value:null;
+      if(cn!==null||hs!==null){p[1][k]=(cn||0)*CAP[k]+(hs||0);c[p[0]][k]=[cn===null?'':cn,hs===null?'':hs];anyS=true;}});});
     var rc=$('rc')&&$('rc').checked;
-    if(rc&&anyS){st.start={d:cur,y:y,m:m,rc:(st.start&&st.start.d)};Object.keys(st.act).forEach(function(d){if(+d<=cur)delete st.act[d];});}
-    else if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m};else st.start=null;
+    if(rc&&anyS){st.start={d:cur,y:y,m:m,c:c,rc:(st.start&&st.start.d)};Object.keys(st.act).forEach(function(d){if(+d<=cur)delete st.act[d];});}
+    else if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m,c:c};else st.start=null;
     save();close_();load();},
   stock:function(){var hb=houseBefore(base()),sn=stockNow();
     var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>寄居・森林公園＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。出荷は寄居から引き、「森林公園から出荷」を入れた日はその数だけ森林公園から引きます。店＝各店の残り（日報アプリ）。</p>';
     if(!hb){h+='<p class="warn">始めの在庫が未入力です。</p>';}
-    else{var by=boxes(hb.y),bm=boxes(hb.m);h+='<p><b>コンテナ</b>：寄居 '+by+'・森林公園 '+bm+'（在庫の袋÷入る数を商品ごとに切り上げ。99円60・198円40・398円20・598円20袋）</p><table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
+    else{var by=boxes(hb.y),bm=boxes(hb.m);h+='<p><b>コンテナ</b>：寄居 '+by+'・森林公園 '+bm+'（在庫の袋÷入る数を商品ごとに切り上げ。99円60・198円40・398円20・598円15袋）</p><table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
       STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.y[k])+'</td><td>'+f(hb.m[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
       h+='</table>';
       var sns=Object.keys(srv.storeBy||{});if(sns.length){h+='<h3 style="margin-top:12px">店ごとの在庫</h3><table class="mt"><tr><th>店</th>';MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='</tr>';
