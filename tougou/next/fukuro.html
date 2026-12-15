@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261215-22">
+<meta name="sg-build" content="fukuro-20261215-23">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -73,6 +73,9 @@
     ③ 拠点ごとに、前日（端末の日付）に刈り取り%の記録が1件もなく、前日分の「完了の確認」も無ければ、栽培舎の一番上に赤い帯。
        押すと確認 → OK で tana.kariConfirm（全員の端末で共有）。もう一方の拠点が未登録なら拠点のボタンに赤い点。
        判定は tanaList／tana.list の kariCheck（昨日・今日の2日分）。日付が変わったら読み直す
+  直し23（2026-12-15 指示 1100。杉さん承認 10:58）：栽培舎の棚に「ふつう｜芽かき」の表示の切り替え（端末に覚える sg.fukuro.vmode）。
+    「芽かき」では、芽かき予定の帯と同じ数え方（mekakiDue）の面だけ色を残し、遅れ・今日＝赤い太枠、明日＝灰青の点線＋下に札。それ以外は薄く。
+    しま・%の札・芽かき済みの三角は出さない。面の大きさ・並びは変えない。帯の項目を押すと「芽かき」に切り替わる
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -365,6 +368,24 @@ body.picking .f.np{opacity:.3}
 .pfoot .pn .who{flex:0 0 auto;color:#1f6fd1;font-size:12px;text-decoration:underline;padding:0}
 .pwho{margin:6px 0 2px;font-size:13px;color:#444;line-height:1.6}
 .pwho b{font-weight:700}
+/* 直し23：「ふつう｜芽かき」の表示の切り替え（空きの行の右）。芽かきの表示は面の class と重ねる要素だけ（大きさ・並びは変えない） */
+.sumr{display:flex;align-items:center;gap:8px;padding-right:12px}
+.sumr .sum{flex:1;min-width:0;padding-right:0;white-space:nowrap}
+.vseg{flex:0 0 auto;display:flex;border-radius:8px;box-shadow:inset 0 0 0 1px #9ca3af;overflow:hidden}
+.vseg button{height:28px;padding:0 9px;font-size:13px;color:#555;background:#fff}
+.vseg button+button{border-left:1px solid #9ca3af}
+.vseg .on{background:#2f5d3a;color:#fff}
+@media (max-width:350px){.sumr .sum{padding-left:12px;font-size:12px}.sumr .sum b{font-size:18px}.vseg button{padding:0 6px;font-size:12px}}
+.f.mdim{opacity:.25}
+.f.mdim.pk{opacity:.7}
+.f .mwf{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 3px #dc2626,inset 0 0 0 4px #fff}
+.f .mwf.tmrw{box-shadow:none;border:2.5px dashed #475569}
+.f .mwl{position:relative;z-index:3;margin-top:2px;padding:0 3px;border-radius:4px;font-size:11px;font-weight:700;font-style:normal;line-height:15px;white-space:nowrap;background:#dc2626;color:#fff;box-shadow:0 0 0 1px #fff}
+.f .mwl.today{background:#fff;color:#dc2626;box-shadow:0 0 0 1.5px #dc2626}
+.f .mwl.tmrw{background:#fff;color:#475569;box-shadow:0 0 0 1px #475569}
+.tleg .mwk{width:16px;height:14px;box-sizing:border-box;box-shadow:inset 0 0 0 2.5px #dc2626;background:#fff}
+.tleg .mwk.t{box-shadow:none;border:2px dashed #475569}
+.tleg .mwk.d{box-shadow:none;background:#bbb;opacity:.35}
 </style>
 </head>
 <body>
@@ -383,7 +404,7 @@ body.picking .f.np{opacity:.3}
   <button type="button" class="kariw" id="kariBand" hidden></button>
   <div class="seg" id="roomSeg"></div>
   <div class="mkb" id="mkBand" hidden></div>
-  <div class="sum" id="tanaSum"></div>
+  <div class="sumr"><div class="sum" id="tanaSum"></div><div class="vseg" id="vSeg"><button type="button" data-v="n">ふつう</button><button type="button" data-v="mk">芽かき</button></div></div>
   <div class="msg" id="tanaMsg"></div>
   <div class="pwrap"><div class="pager" id="pager"></div><div class="loading" id="tanaLoad" hidden>読み込み中…</div></div>
   <div class="pg" id="pg"></div>
@@ -419,7 +440,7 @@ body.picking .f.np{opacity:.3}
   var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   var PAL = ['#7fb3e6', '#8fd19e', '#f2c46d', '#e9a0b8', '#b9a3e3', '#7fd3cf', '#f0a374', '#c5d86d', '#d9b38c', '#a7c7e7'];
   var OLD_DAYS = 20;
-  var LS = { site: 'sg.fukuro.site', tab: 'sg.fukuro.tab', tana: 'sg.fukuro.tana.', nyuka: 'sg.fukuro.nyuka.', okAt: 'sg.fukuro.okAt', bai: 'sg.fukuro.baiyou.' };
+  var LS = { site: 'sg.fukuro.site', tab: 'sg.fukuro.tab', tana: 'sg.fukuro.tana.', nyuka: 'sg.fukuro.nyuka.', okAt: 'sg.fukuro.okAt', bai: 'sg.fukuro.baiyou.', vmode: 'sg.fukuro.vmode' };
   var SAKAE = '栄';
   var BOARD_API = 'https://nippo-api-7lc5gs4g6q-an.a.run.app/api';
   var STALE_MS = 5.5 * 3600 * 1000;   // GAS のログインは最後に使ってから6時間で切れる
@@ -452,7 +473,8 @@ body.picking .f.np{opacity:.3}
     tab: ['shiire', 'baiyou'].indexOf(lsGet(LS.tab)) >= 0 ? lsGet(LS.tab) : 'tana',
     calYm: today.slice(0, 7), calSel: today, nyuka: {}, nyukaAt: {}, calBusy: {},
     tana: {}, tanaBusy: {}, view: 0, bai: {}, baiBusy: {},
-    mkSel: null, mkSet: {}, readOk: {}   // 直し19：選んだ芽かき予定 { date, sk }・その面・拠点ごとに今回読めた時刻
+    mkSel: null, mkSet: {}, readOk: {},   // 直し19：選んだ芽かき予定 { date, sk }・その面・拠点ごとに今回読めた時刻
+    vmode: lsGet(LS.vmode) === 'mk' ? 'mk' : 'n', mkW: {}   // 直し23：表示（ふつう／芽かき）・面ごとの芽かきの急ぎ（late／today／tmrw）
   };
   /** GAS を呼ぶ（成功した時刻を覚え、ログインが切れていそうかの目安にする） */
   function gas(action, params) {
@@ -768,6 +790,10 @@ body.picking .f.np{opacity:.3}
       if (!pickable(recs)) sel += ' np';
       else { sel += st.pick.sel.indexOf(room + '|' + name) >= 0 ? ' pk' : ''; pd += '<i class="pkx"></i>'; }
     }
+    // 直し23：芽かきの表示。帯と同じ数え方の面だけ枠＋札、それ以外は薄く。しま・%・三角は出さない
+    var mw = st.vmode === 'mk' ? st.mkW[room + '|' + name] || '' : null, mwl = '';
+    if (mw === '') sel += ' mdim';
+    else if (mw) { pd += '<i class="mwf' + (mw === 'tmrw' ? ' tmrw' : '') + '"></i>'; mwl = '<i class="mwl ' + mw + '">' + MW_LAB[mw] + '</i>'; }
     if (!g.length) return '<div class="f empty' + sel + '"' + attr + '">' + pd + '<s>空</s></div>';
     if (isResv(recs)) {   // 袋出し予約（予約の面にはほかの記録を足せない）
       return '<div class="f resv' + sel + '"' + attr + '">' + pd + (isSakae(recs) ? SK : '') + '<b>' + parts(g[0].date)[2] + '<small>日</small></b><s>' + g.reduce(function (s, x) { return s + x.count; }, 0) + '個</s></div>';
@@ -776,7 +802,7 @@ body.picking .f.np{opacity:.3}
     var kz = kzHtml(g), hk = isSakae(recs) ? ' hk' : '';
     // 「栄」の札は栄の側の角に（右下。栄が左上の半分だけなら左上）
     var sk = !hk ? '' : g.length > 1 && g[0].sk && !g[1].sk ? SK.replace('"sk"', '"sk tl"') : SK;
-    var k = krHtml(progOf(recs), base);   // 直し12
+    var k = mw != null ? { ov: '', lab: mwl, me: '' } : krHtml(progOf(recs), base);   // 直し12・直し23（芽かきの表示は札だけ）
     var bh = banHtml(banOf(recs)), hb = (bh ? ' hb' : '') + (k.me ? ' mke' : '');   // 直し16・直し22（三角の分だけ文字を下げる）
     if (g.length === 1) {
       return '<div class="f' + hk + hb + sel + '"' + attr + 'background:' + colorOf(g[0].date) + '">' + kz + k.ov + pd + old + sk + k.me + bh +
@@ -825,6 +851,7 @@ body.picking .f.np{opacity:.3}
       return;
     }
     drawMekaki(d); drawKari();
+    st.mkW = mkWOf(st.mk); drawVSeg();   // 直し23
     var vs = views(d), base = d.today || today;
     setColors(d);
     if (st.view >= vs.length) st.view = 0;
@@ -868,6 +895,11 @@ body.picking .f.np{opacity:.3}
       if (BAN[x.ban]) bans[x.ban] = 1;
       if (dayNo(base) - dayNo(x.date) > OLD_DAYS) anyOld = true;
     });
+    if (st.vmode === 'mk') {   // 直し23：芽かきの表示の凡例
+      $('tleg').innerHTML = '<span><i class="mwk"></i>赤枠＝遅れ・今日</span><span><i class="mwk t"></i>点線＝明日</span><span><i class="mwk d"></i>薄い＝対象外・済み</span>';
+      $('kleg').innerHTML = '';
+      return;
+    }
     $('tleg').innerHTML = Object.keys(dates).sort().map(function (x) { return '<span><i style="background:' + colorOf(x) + '"></i>' + md(x) + '</span>'; }).join('') +
       (anyResv ? '<span><i style="background:#d9443f"></i>予約</span>' : '') +
       (anySk ? '<span><i class="ksw" style="background:#fff"></i>斜線＝栄（自社培養）</span>' : '') +
@@ -891,6 +923,17 @@ body.picking .f.np{opacity:.3}
     if (i !== st.view) { st.view = i; viewChanged(); }
     clearTimeout(scrollT);
   }, { passive: true });
+  // 直し23：表示の切り替え（ふつう／芽かき）。端末に覚える。棚の位置は変えない（描き直すだけ）
+  function drawVSeg() { Array.prototype.forEach.call($('vSeg').children, function (b) { b.classList.toggle('on', b.dataset.v === st.vmode); }); }
+  function setVMode(m) {
+    if (st.vmode === m) return false;
+    st.vmode = m; lsPut(LS.vmode, m);
+    return true;
+  }
+  $('vSeg').onclick = function (e) {
+    var b = e.target.closest('button[data-v]'); if (!b) return;
+    if (setVMode(b.dataset.v)) renderTana();
+  };
   $('roomSeg').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = tanaOf(st.site), vs = views(d);
@@ -903,6 +946,15 @@ body.picking .f.np{opacity:.3}
   // 芽かきの日＝並べた日（袋出し）の4日後（月夜野の完熟）・5日後（栄の菌床）。拠点の全部屋をまとめて数える。
   // 記録ごとに数える（斜め分けの面は2つの日付それぞれ）。1番の記録だけ（休養・2番・3番は数えない）。予約・空の面と、芽かき済みの面は数えない
   var MEKAKI_DAYS = 4, MEKAKI_DAYS_SAKAE = 5;
+  var MW_LAB = { late: '遅れ', today: '今日', tmrw: '明日' }, MW_RANK = { tmrw: 1, today: 2, late: 3 };
+  /** 直し23：面（部屋|面）→ 一番急ぐもの（遅れ＞今日＞明日）。帯と同じ mekakiDue の faces から作る */
+  function mkWOf(m) {
+    var out = {};
+    ['late', 'today', 'tmrw'].forEach(function (w) {
+      (m[w] || []).forEach(function (g) { g.faces.forEach(function (k) { if (!out[k] || MW_RANK[w] > MW_RANK[out[k]]) out[k] = w; }); });
+    });
+    return out;
+  }
   function mekakiDue(d) {
     var out = { today: [], late: [], tmrw: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
     (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
@@ -1017,6 +1069,7 @@ body.picking .f.np{opacity:.3}
       st.mkSel = null; renderTana(); drawSiteMarks(); return;
     }
     st.mkSel = { date: g.date, sk: g.sk };
+    setVMode('mk');   // 直し23：帯の項目を押したら「芽かき」の表示へ（この後の renderTana／setSite で描き直す）
     var vs = views(d), at = mkFaces(st.site).map(function (k) { return viewOfFace(vs, k); }).filter(function (i) { return i >= 0; });
     if (!at.length) {   // 今の拠点に無ければ、ある方の拠点へ
       drawSiteMarks();
