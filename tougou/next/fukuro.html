@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261216-26">
+<meta name="sg-build" content="fukuro-20261216-27">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -136,6 +136,7 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .sn{text-align:center;font-weight:700;font-size:14px}
 .sides{display:flex;gap:2px}.sl{flex:1;text-align:center;font-size:10px;color:#777}
 .pair{display:flex;gap:2px;margin-top:2px}
+.shelf.one{flex:.5}.mini .sh.one{flex:.5}
 .f{flex:1;min-width:0;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .f b{font-size:17px;white-space:nowrap;line-height:1.15}.f b small{font-size:10px;font-weight:400}
 .f s{text-decoration:none;font-size:10px;color:#333;white-space:nowrap}
@@ -821,10 +822,17 @@ body.picking .f.np{opacity:.3}
     });
     return out;
   }
+  /** 片面の棚（棚の構成の「片面」。指示 20261216-2250b）：その棚の面の向き ['左','右'] か片方だけ */
+  function sidesOf(r, s) { var x = r && r.side && r.side[s]; return x ? [x] : ['左', '右']; }
+  /** 面がその部屋の構成にあるか（片面の棚の無い側は false） */
+  function faceOn(d, room, face) {
+    var r = (d && d.rooms || []).filter(function (x) { return x.room === room; })[0], m = /^([A-Z])-(左|右)/.exec(face || '');
+    return !(r && m && r.side && r.side[m[1]] && r.side[m[1]] !== m[2]);
+  }
   /** 面 → その面の記録（並べた日の順） */
   function faceMap(d, room) {
     var m = {};
-    d.faces.forEach(function (x) { if (x.room === room) (m[x.face] = m[x.face] || []).push(x); });
+    d.faces.forEach(function (x) { if (x.room === room && faceOn(d, room, x.face)) (m[x.face] = m[x.face] || []).push(x); });
     Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); });
     return m;
   }
@@ -901,16 +909,18 @@ body.picking .f.np{opacity:.3}
   }
   function shelfHtml(r, s, fm, base, pm) {
     var h = Math.min(92, Math.floor(400 / r.depth) - 2);
-    var html = '<div class="shelf"><div class="sn">' + s + '</div><div class="sides"><div class="sl">左</div><div class="sl">右</div></div>';
+    var sd = sidesOf(r, s);   // 片面の棚は1列だけ
+    var html = '<div class="shelf' + (sd.length < 2 ? ' one' : '') + '"><div class="sn">' + s + '</div><div class="sides">' +
+      sd.map(function (x) { return '<div class="sl">' + x + '</div>'; }).join('') + '</div>';
     for (var k = r.depth; k >= 1; k--) {   // 奥が上・入口側（1）が下
-      html += '<div class="pair">' + faceHtml(r.room, s + '-左' + k, fm[s + '-左' + k], h, base, pm) + faceHtml(r.room, s + '-右' + k, fm[s + '-右' + k], h, base, pm) + '</div>';
+      html += '<div class="pair">' + sd.map(function (x) { return faceHtml(r.room, s + '-' + x + k, fm[s + '-' + x + k], h, base, pm); }).join('') + '</div>';
     }
     return html + '</div>';
   }
   function roomStats(r, fm) {
     var used = 0, empty = 0;
     r.shelves.forEach(function (s) {
-      ['左', '右'].forEach(function (side) {
+      sidesOf(r, s).forEach(function (side) {
         for (var k = 1; k <= r.depth; k++) {
           var recs = fm[s + '-' + side + k];
           if (!recs || !recs.length) empty++; else recs.forEach(function (x) { used += Number(x.count) || 0; });
@@ -1045,7 +1055,7 @@ body.picking .f.np{opacity:.3}
   }
   function mekakiDue(d) {
     var out = { today: [], late: [], tmrw: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
-    (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
+    (d.faces || []).forEach(function (x) { if (!faceOn(d, x.room, x.face)) return; var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
     Object.keys(fms).forEach(function (k) {
       var recs = fms[k], p = progOf(recs);
       if (isResv(recs) || p && p.mekaki) return;
@@ -1098,7 +1108,7 @@ body.picking .f.np{opacity:.3}
   function mkFaces(site, sel) {
     sel = sel || st.mkSel; var d = tanaOf(site); if (!sel || !d) return [];
     var fms = {}, out = [];
-    (d.faces || []).forEach(function (x) { var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
+    (d.faces || []).forEach(function (x) { if (!faceOn(d, x.room, x.face)) return; var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
     Object.keys(fms).forEach(function (k) {
       var recs = fms[k], p = progOf(recs);
       if (isResv(recs) || p && p.mekaki) return;
@@ -1749,9 +1759,9 @@ body.picking .f.np{opacity:.3}
     function drawMini() {   // 枠は1度だけ作り、選び直しでは色と数字だけ変える（なぞっている間に指の下の面を消さない）
       if (!mini.firstChild) {
         mini.innerHTML = room.shelves.map(function (s) {
-          var h = '<div class="sh"><div class="t">' + s + '</div>';
+          var sd = sidesOf(room, s), h = '<div class="sh' + (sd.length < 2 ? ' one' : '') + '"><div class="t">' + s + '</div>';
           for (var k = room.depth; k >= 1; k--) {
-            h += '<div class="p">' + ['左', '右'].map(function (side) { return '<button type="button" class="c" data-f="' + s + '-' + side + k + '"></button>'; }).join('') + '</div>';
+            h += '<div class="p">' + sd.map(function (side) { return '<button type="button" class="c" data-f="' + s + '-' + side + k + '"></button>'; }).join('') + '</div>';
           }
           return h + '</div>';
         }).join('');
