@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261216-25">
+<meta name="sg-build" content="fukuro-20261216-26">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -79,6 +79,9 @@
   直し24（2026-12-15 指示 1112。杉さん承認 11:09）：ボタンを「全体｜芽かき」に。「芽かき」で薄く（グレーに）するのは芽かき済みの面だけ＋真ん中に緑の丸「✓済」。
     1番のまだの面は色そのまま：遅れ・今日・明日＝枠＋札（直し23のまま）、芽かきの日が明後日以降＝枠なし・小さな札「あと○日」。
     2番・3番・休養・予約・空は「全体」と同じ見え方（芽かきの札なし）。芽かき済みは面ごとの印（progress.mekaki）なので、斜め分けの面も両方同じ扱い
+  空にした面を元に戻す（2026-12-16 指示 2250。杉さん承認 22:44）：GAS tana.restore（同じ記録 ID のまま「置いている」に戻す＝芽かき済み・刈り取り%が残る）。
+    戻せる面は GAS tana.cleared を裏で読む（空にしてから7日以内・今は空の面）。空の面を押したときの記録の画面の一番上に「元に戻す：…」→ 確認の窓（担当を変えられる）。
+    まとめて空にする・1面の空にするの5秒の「元に戻す」も tana.restore（24時間以内の取り消し tana.void の分は今までどおり tana.add）
 -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -329,6 +332,8 @@ body.picking .f.np{opacity:.3}
 .pfoot .two button:disabled{opacity:.45}
 .clrl{margin:6px 0 4px;font-size:14px;line-height:1.5;color:#333;max-height:40vh;overflow:auto}
 .clrl b{display:inline-block;min-width:4.5em}
+/* 空にした面を元に戻す（指示 20261216-2250）：空の面の記録の画面の一番上 */
+.rstb{display:block;width:100%;margin:2px 0 8px;padding:11px 12px;border-radius:12px;border:1.5px solid #2f5d3a;background:#eef6f0;color:#1f4d2b;font-size:15px;font-weight:700;text-align:left;line-height:1.45}
 /* 芽かき予定のお知らせ（2026-12-09）：1行の高さは固定、項目は横に送る（項目が増えても帯の高さは変わらない） */
 .mkb{margin:0 12px 6px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #e5e7eb;overflow:hidden}
 .mkb[hidden]{display:none}
@@ -692,6 +697,7 @@ body.picking .f.np{opacity:.3}
       if (fresh && res.baiyou) setBai(site, res.baiyou);   // GAS に切り替えたときは棚と一緒に培養舎の残りも届く
       else if (!res.baiyou && !st.baiBusy[site]) loadBaiyou(site);   // Cloud Run には無いので裏で読む（棚の表示は待たない）
       st.readOk[site] = Date.now();
+      loadCleared(site);   // 戻せる面は GAS で裏で読む（棚の表示は待たない）
       $('tanaMsg').textContent = '';
       if (manual && st.site === site && st.tab === 'tana') toast('最新にしました');
     }, function (err) {
@@ -701,6 +707,57 @@ body.picking .f.np{opacity:.3}
       if (st.site === site && st.tab === 'tana') loadOther(manual);   // 直し19：今の拠点を読み終えてから、もう一方の拠点を裏で
       drawSiteMarks();
     });
+  }
+  /**
+   * 空にした面を元に戻す（指示 20261216-2250）：戻せる面（GAS tana.cleared。空にしてから7日以内・今は空の面の、一番最後に空にした記録）を
+   * 拠点ごとに覚える。Cloud Run の tanaList には無いので GAS で裏で読む。読めなければボタンを出さないだけ
+   */
+  st.clr = {};
+  var clrT = {};
+  function loadCleared(site, wait) {
+    clearTimeout(clrT[site]);
+    clrT[site] = setTimeout(function () {
+      if (C.DEMO) return;
+      readGas('tana.cleared', { site: site }).then(function (res) { if (res && Array.isArray(res.cleared)) st.clr[site] = res.cleared; }, function () { /* 出さないだけ */ });
+    }, wait || 0);
+  }
+  function clrOf(site, room, face) {
+    if (queue.some(function (o) { return o.site === site && o.room === room && o.faces.indexOf(face) >= 0; })) return null;   // 送っている途中の面は出さない
+    return (st.clr[site] || []).filter(function (g) { return g.room === room && g.face === face && (g.recs || []).length; })[0] || null;
+  }
+  /** 「12/1 袋出し・36個（12/16 21:40 に○○さんが空にした）」 */
+  function clrText(g) {
+    var recs = g.recs.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var ds = [], n = 0;
+    recs.forEach(function (x) { if (ds.indexOf(md(x.date)) < 0) ds.push(md(x.date)); n += Number(x.count) || 0; });
+    var b = recs[0].ban && BAN[recs[0].ban] ? (recs[0].ban === '休' ? '休養' : BAN[recs[0].ban][1]) : '袋出し';
+    var at = String(g.offAt || ''), when = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(at) ? md(at.slice(0, 10)) + ' ' + at.slice(11, 16) + ' に' : '';
+    return ds.join('・') + ' ' + b + '・' + (recs.length > 1 ? '計' : '') + n + '個（' + when + (g.offBy ? g.offBy + 'さんが' : '') + '空にした）';
+  }
+  /** 元に戻す（tana.restore）の順番待ち。recs は空にした記録（ID・進み具合ごと）。担当が端末の人と違うときだけ tanto を送る */
+  function restoreOp(site, room, faces, recs, tanto) {
+    var q = { opId: newId(), site: site, room: room, faces: faces }, extra = { recs: recs, label: faces.join('・') + ' を元に戻す' }, pp = L.person();
+    if (tanto && (!pp || tanto.id !== pp.id)) { q.tanto = tanto.id; extra.who = tanto.surname; }
+    return mkOp(site, room, 'tana.restore', q, faces, extra);
+  }
+  function confirmRestore(room, face, g) {
+    var site = st.site, pp = L.person(), t = pp ? { id: pp.id, surname: pp.surname } : null;
+    var sh = sheet('元に戻す', '<p style="margin:4px 0;font-size:16px;font-weight:700">' + esc(room + 'の部屋 ' + face) + ' を元に戻します。よろしいですか？</p>' +
+      '<div class="clrl">' + esc(clrText(g)) + '<br>芽かき済み・刈り取り%もそのまま戻ります</div>' +
+      '<button type="button" class="wbtn" data-el="who" style="width:100%;padding:10px;font-size:14px;margin-top:6px"></button>' +
+      '<div class="two"><button type="button" class="wbtn" data-el="no">やめる</button><button type="button" class="btn" data-el="yes">元に戻す</button></div>');
+    function drawWho() { sh.q('[data-el="who"]').textContent = t ? '担当：' + t.surname + 'さん（変える）' : '担当を選ぶ'; }
+    drawWho();
+    sh.q('[data-el="who"]').onclick = function () {
+      var fresh = L.refreshEmployees(); fresh.catch(function () { /* 控えで選ぶ */ });
+      L.ui.pick({ title: '担当を選ぶ', note: '元に戻す人（この端末の人は変わりません）', cancelable: true, list: L.employees(), fresh: fresh })
+        .then(function (e) { if (e) { t = { id: String(e.id), surname: e.surname || e.name }; drawWho(); } }, function () { /* やめた */ });
+    };
+    sh.q('[data-el="no"]').onclick = function () { sh.close(); };
+    sh.q('[data-el="yes"]').onclick = function () {
+      var recs = g.recs.map(function (x) { return Object.assign({}, x, { room: room, face: face }); });
+      commit(sh, [restoreOp(site, room, [face], recs, t)], [face], '元に戻しました');
+    };
   }
   function setTana(site, res) {
     var d = { rooms: res.rooms || [], faces: res.faces || [], today: res.today || today };
@@ -1262,6 +1319,9 @@ body.picking .f.np{opacity:.3}
         }));
       case 'tana.clear': return faces.filter(function (x) { return !here(x); });
       case 'tana.clearMany': return faces.filter(function (x) { return !(here(x) && !x.reserve); });   // 予約は空にしない（GAS と同じ）
+      case 'tana.restore':   // 指示 20261216-2250：空にした記録を同じ ID（進み具合ごと）で戻す。面に記録があれば戻さない（GAS と同じ）
+        if (faces.some(here)) return faces;
+        return faces.concat((o.recs || []).map(function (x) { return Object.assign({}, x, { room: o.room }); }));
       case 'tana.void': return faces.filter(function (x) { return x.id !== p.id; });
       case 'tana.edit': return faces.map(function (x) { if (x.id !== p.id) return x; var y = Object.assign({}, x, { date: p.date, count: p.count }); if ('ban' in p) { if (p.ban) y.ban = p.ban; else delete y.ban; } return y; });   // 直し17：ban も
       case 'tana.cancel': return faces.filter(function (x) { return !(here(x) && x.reserve); });
@@ -1324,7 +1384,9 @@ body.picking .f.np{opacity:.3}
       if (res && res.baiyou) setBai(o.site, res.baiyou);
       else if (res && Array.isArray(res.lots)) setBai(o.site, res);
       kariAfter(o, res);   // 直し22：前日の刈り取り記録の状況を応答・送った内容で書き換える
-      if (res && res.faces) setFaces(o.site, res.faces, o.action !== 'tana.progress'); else redraw(o.site);
+      if (res && res.faces) setFaces(o.site, res.faces, o.action !== 'tana.progress' && o.action !== 'tana.restore'); else redraw(o.site);   // restore の応答は進み具合つき
+      if (res && Array.isArray(res.cleared)) st.clr[o.site] = res.cleared;
+      else if (o.action === 'tana.clear' || o.action === 'tana.clearMany') loadCleared(o.site, 1500);   // 空にした面を戻せるように読み直す
       settle(true); pump();
     }, function (err) {
       pumping = null;
@@ -1381,18 +1443,20 @@ body.picking .f.np{opacity:.3}
    */
   function undoer(ops, resv) {
     return function () {
-      var back = [], site = ops[0].site, room = ops[0].room, faces = ops[0].faces;
+      var back = [], rst = [], site = ops[0].site, room = ops[0].room, faces = ops[0].faces;
       ops.forEach(function (o) {
         var i = queue.indexOf(o);
         if (i >= 0 && !o.sent && o !== pumping) queue.splice(i, 1);
-        else if (o.done || i >= 0) back = back.concat((o.recs || []).map(function (x) {   // 空にした（clear）栄の記録は培養舎に戻していない → keep
-          return o.action === 'tana.clear' ? Object.assign({}, x, { keep: true }) : x;
-        }));
+        else if (o.done || i >= 0) {
+          if (o.action === 'tana.clear') rst.push(restoreOp(site, o.room, o.faces, o.recs || []));   // 指示 20261216-2250：空にした記録は同じ ID のまま戻す（進み具合が残る）
+          else back = back.concat(o.recs || []);
+        }
       });
       saveQ();
-      if (back.length) enqueue(addBack(back, resv).map(function (q) {
+      var adds = back.length ? addBack(back, resv).map(function (q) {
         return mkOp(site, room, 'tana.add', Object.assign({ site: site, room: room }, q), q.faces.map(function (f) { return f.face; }));
-      }));
+      }) : [];
+      if (rst.length || adds.length) enqueue(rst.concat(adds));   // 戻す（面が空のときだけ）を先に
       else redraw(site);
       flash(faces); toast('元に戻しました');
     };
@@ -1595,6 +1659,15 @@ body.picking .f.np{opacity:.3}
       '<div class="tot"><span data-el="n"></span><span>合計<input type="text" inputmode="numeric" autocomplete="off" data-el="total">個</span></div>' +
       '<div class="err" data-el="err"></div><button type="button" class="btn" data-el="go">記録する</button>');
     var pick = sh.q('[data-el="pick"]'), mini = sh.q('[data-el="mini"]'), totIn = sh.q('[data-el="total"]');
+    // 指示 20261216-2250：空の面を押したとき、7日以内に空にした記録があれば一番上に「元に戻す」
+    var cg = preset && preset.length === 1 && !full(preset[0]) ? clrOf(site, room.room, preset[0]) : null;
+    if (cg) {
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.className = 'rstb'; rb.dataset.el = 'restore';
+      rb.textContent = '元に戻す：' + clrText(cg);
+      sh.q('.sheet').insertBefore(rb, sh.q('.sheet h3'));
+      rb.onclick = function () { sh.close(); confirmRestore(room.room, preset[0], cg); };
+    }
     function drawMode() {
       sh.q('[data-el="ttl"]').textContent = (rec.ban !== '1' ? '記録する' : rec.resv ? '袋出しを予約' : '袋出しを記録') + '　' + room.room + 'の部屋';
       var one = rec.ban === '1';   // 直し16：袋出し予約・菌床は1番のときだけ
@@ -1834,7 +1907,7 @@ body.picking .f.np{opacity:.3}
   };
   /**
    * まとめて空にする（指示 20261216-2125）：選んだ面（袋出しの記録がある面だけ）を確認の窓で見せてから、部屋ごとに tana.clearMany を順番待ちで送る。
-   * 空にした人＝担当。元に戻す（5秒）は、空にした記録を同じ面・日・個数・番手で部屋ごとに足し直す（tana.clear の元に戻すと同じ。栄は keep）
+   * 空にした人＝担当。元に戻す（5秒）は、部屋ごとに tana.restore（同じ記録 ID のまま戻す＝芽かき済み・刈り取り%も残る。指示 20261216-2250）
    */
   $('pClr').onclick = function () {
     var p = st.pick; if (!p || this.disabled) return;
@@ -1872,9 +1945,7 @@ body.picking .f.np{opacity:.3}
         ops.forEach(function (o) {
           var i = queue.indexOf(o);
           if (i >= 0 && !o.sent && o !== pumping) { queue.splice(i, 1); return; }
-          if (o.done || i >= 0) addBack(o.recs.map(function (x) { return Object.assign({}, x, { keep: true }); })).forEach(function (q) {
-            back.push(mkOp(site, o.room, 'tana.add', Object.assign({ site: site, room: o.room }, q), q.faces.map(function (f) { return f.face; })));
-          });
+          if (o.done || i >= 0) back.push(restoreOp(site, o.room, o.faces, o.recs, t));   // 指示 20261216-2250：tana.restore（同じ ID・進み具合ごと）
         });
         saveQ();
         if (back.length) enqueue(back); else redraw(site);
