@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261216-27">
+<meta name="sg-build" content="fukuro-20261216-28">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -410,6 +410,21 @@ body.picking .f.np{opacity:.3}
 .f .mwl.soon{background:rgba(255,255,255,.9);color:#374151;font-size:10px;font-weight:600;line-height:11px;padding:1px;text-align:center;box-shadow:0 0 0 1px #9ca3af}
 .tleg .mwk{width:16px;height:14px;box-sizing:border-box;box-shadow:inset 0 0 0 2.5px #dc2626;background:#fff}
 .tleg .mwk.t{box-shadow:none;border:2px dashed #475569}
+/* 2026-12-16：部屋ごとの色（左＝青・真ん中＝黄・右＝緑）。図の後ろ・棚の枠・部屋の切り替えボタンを同じ色にする。
+   面の色（袋出しの日付）より淡くして紛れないように。面の大きさ・並びは変えない（見出しの高さはどの画面も同じ） */
+.view{--rv:#f1efe9;--rs:#e9e4d8;--rd:#555;background:var(--rv);padding:4px 0 2px;box-sizing:border-box}
+.view .shelf{background:var(--rs)}
+.vh{display:flex;align-items:center;gap:6px;height:22px;margin:0 9px 4px;font-size:13px;white-space:nowrap;overflow:hidden}
+.vh b{flex:0 0 auto;background:var(--rd);color:#fff;border-radius:6px;padding:0 8px;line-height:20px;font-size:13px}
+.vh span{color:var(--rd);font-weight:700}
+.vh small{color:#555;font-size:12px}
+.view .door{color:var(--rd);margin-bottom:0}
+.rc0{--rv:#e6f0fb;--rs:#cfe0f4;--rd:#1e4f99}
+.rc1{--rv:#fbf4dc;--rs:#f1e3b0;--rd:#8a5a00}
+.rc2{--rv:#e5f3e7;--rs:#c9e4cd;--rd:#2c6b38}
+.rc3{--rv:#f0eaf8;--rs:#ddd0f0;--rd:#5b3d99}
+#roomSeg button[class*="rc"]{background:var(--rv);color:var(--rd);box-shadow:inset 0 0 0 1.5px var(--rs);font-weight:700}
+#roomSeg button[class*="rc"].on{background:var(--rd);color:#fff;box-shadow:none}
 </style>
 </head>
 <body>
@@ -944,15 +959,27 @@ body.picking .f.np{opacity:.3}
     st.mkSet = {}; mkFaces(st.site).forEach(function (k) { st.mkSet[k] = 1; });
     var rc = {}; Object.keys(st.mkSet).forEach(function (k) { var r = k.slice(0, k.indexOf('|')); rc[r] = (rc[r] || 0) + 1; });
     $('roomSeg').innerHTML = d.rooms.map(function (r) {
-      return '<button type="button" data-room="' + esc(r.room) + '">' + esc(r.room) + (rc[r.room] ? '<span class="mkc">●' + rc[r.room] + '面</span>' : '') + '</button>';
+      return '<button type="button" class="' + roomCls(d, r.room) + '" data-room="' + esc(r.room) + '">' + esc(r.room) + (rc[r.room] ? '<span class="mkc">●' + rc[r.room] + '面</span>' : '') + '</button>';
     }).join('');
     pager.innerHTML = vs.map(function (v) {
-      var fm = faceMap(d, v.room.room), pm = pendOf(st.site, v.room.room);
-      return '<div class="view"><div class="map">' + v.shelves.map(function (s) { return shelfHtml(v.room, s, fm, base, pm); }).join('') +
-        '</div><div class="door">▲ 入口</div></div>';
+      var fm = faceMap(d, v.room.room), pm = pendOf(st.site, v.room.room), lab = viewLabel(v);
+      return '<div class="view ' + roomCls(d, v.room.room) + '"><div class="vh">' + lab.head + '</div><div class="map">' + v.shelves.map(function (s) { return shelfHtml(v.room, s, fm, base, pm); }).join('') +
+        '</div><div class="door">▲ 入口　' + lab.foot + '</div></div>';
     }).join('');
     pager.scrollLeft = st.view * pager.clientWidth;
     viewChanged(true);
+  }
+  // 2026-12-16：部屋の色（左＝青・真ん中＝黄・右＝緑。名前で決まらない部屋は並び順）と、図の中の見出し「左の部屋 A〜D（1/2）」
+  function roomCls(d, name) {
+    var m = { '左': 0, '真ん中': 1, '中': 1, '右': 2 }, k = String(name).replace(/の?部屋$/, '');
+    if (m[k] != null) return 'rc' + m[k];
+    for (var i = 0; i < d.rooms.length; i++) if (d.rooms[i].room === name) return 'rc' + (i % 4);
+    return 'rc0';
+  }
+  function viewLabel(v) {
+    var nm = String(v.room.room), rn = /部屋|室$/.test(nm) ? nm : nm + 'の部屋', sh = v.shelves;
+    var span = sh[0] + (sh.length > 1 ? '〜' + sh[sh.length - 1] : ''), pg = v.subs > 1 ? '（' + (v.sub + 1) + '/' + v.subs + '）' : '';
+    return { head: '<b>' + esc(rn) + '</b><span>' + esc(span) + '</span>' + (pg ? '<small>' + pg + '</small>' : ''), foot: esc(rn + ' ' + span + pg) };
   }
   function curView() { var d = tanaOf(st.site); return d && d.rooms && d.rooms.length ? views(d)[st.view] : null; }
   function viewChanged(force) {
