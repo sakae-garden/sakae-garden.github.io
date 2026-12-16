@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261215-24">
+<meta name="sg-build" content="fukuro-20261216-25">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -324,6 +324,11 @@ body.picking .f.np{opacity:.3}
 .prow .big button small{display:block;font-size:11px;font-weight:400}
 .pfoot .two{margin-top:8px}
 .pfoot .two .btn,.pfoot .two .wbtn{padding:0;height:48px;font-size:16px}
+/* まとめて空にする（指示 20261216-2125）：選ぶ状態の下のパネルに3つ目のボタン。確認の窓で面を部屋ごとに並べる */
+.pfoot .two .pclr{color:#b42318;border-color:#e3a39b}
+.pfoot .two button:disabled{opacity:.45}
+.clrl{margin:6px 0 4px;font-size:14px;line-height:1.5;color:#333;max-height:40vh;overflow:auto}
+.clrl b{display:inline-block;min-width:4.5em}
 /* 芽かき予定のお知らせ（2026-12-09）：1行の高さは固定、項目は横に送る（項目が増えても帯の高さは変わらない） */
 .mkb{margin:0 12px 6px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px #e5e7eb;overflow:hidden}
 .mkb[hidden]{display:none}
@@ -403,7 +408,7 @@ body.picking .f.np{opacity:.3}
 </head>
 <body>
 <div class="top"><span>袋出し管理</span><div class="tr"><div class="sites off" id="siteSeg"><button type="button" data-s="yorii">寄居</button><button type="button" data-s="shinrin">森林公園</button></div><button type="button" class="rl" id="reload" aria-label="読み直す">↻</button></div></div>
-<div class="tabs" id="tabs"><button type="button" data-tab="shiire">仕入れ</button><button type="button" data-tab="tana">栽培舎</button><button type="button" data-tab="baiyou">培養舎</button><div class="pband" id="pband" hidden>刈り取り・芽かきを入れる面をタップ</div></div>
+<div class="tabs" id="tabs"><button type="button" data-tab="shiire">仕入れ</button><button type="button" data-tab="tana">栽培舎</button><button type="button" data-tab="baiyou">培養舎</button><div class="pband" id="pband" hidden>刈り取り・芽かき・空にする面をタップ</div></div>
 
 <div class="panel" id="p_shiire" hidden>
   <div class="mon"><button type="button" id="prevMon" aria-label="前の月">‹</button><span id="monTitle"></span><button type="button" id="nextMon" aria-label="次の月">›</button></div>
@@ -434,12 +439,12 @@ body.picking .f.np{opacity:.3}
   <div class="upc" id="bUpc"></div>
   <div class="spacer"></div>
 </div>
-<div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">刈り取り・芽かき</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
+<div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">選んで記録</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
 <div class="pfoot" id="pfoot" hidden>
   <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><button type="button" class="who" id="pWho"></button></div>
   <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
   <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%<small>（戻す）</small></button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="100">100%済</button></div></div>
-  <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
+  <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
 
@@ -1256,6 +1261,7 @@ body.picking .f.np{opacity:.3}
           return x;
         }));
       case 'tana.clear': return faces.filter(function (x) { return !here(x); });
+      case 'tana.clearMany': return faces.filter(function (x) { return !(here(x) && !x.reserve); });   // 予約は空にしない（GAS と同じ）
       case 'tana.void': return faces.filter(function (x) { return x.id !== p.id; });
       case 'tana.edit': return faces.map(function (x) { if (x.id !== p.id) return x; var y = Object.assign({}, x, { date: p.date, count: p.count }); if ('ban' in p) { if (p.ban) y.ban = p.ban; else delete y.ban; } return y; });   // 直し17：ban も
       case 'tana.cancel': return faces.filter(function (x) { return !(here(x) && x.reserve); });
@@ -1783,6 +1789,7 @@ body.picking .f.np{opacity:.3}
     Array.prototype.forEach.call($('pMek').children, function (b) { b.classList.toggle('on', b.dataset.v === p.mekaki); });
     Array.prototype.forEach.call($('pPct').children, function (b) { b.classList.toggle('on', Number(b.dataset.v) === p.pct); });
     $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null;
+    $('pClr').disabled = !p.sel.length;
   }
   $('pMek').onclick = function (e) {
     var b = e.target.closest('button'); if (!b || !st.pick) return;
@@ -1824,6 +1831,56 @@ body.picking .f.np{opacity:.3}
     });
     var v = curView(), here = v && by[v.room.room] || [];
     commit({ close: endPick }, ops, here, '記録しました');
+  };
+  /**
+   * まとめて空にする（指示 20261216-2125）：選んだ面（袋出しの記録がある面だけ）を確認の窓で見せてから、部屋ごとに tana.clearMany を順番待ちで送る。
+   * 空にした人＝担当。元に戻す（5秒）は、空にした記録を同じ面・日・個数・番手で部屋ごとに足し直す（tana.clear の元に戻すと同じ。栄は keep）
+   */
+  $('pClr').onclick = function () {
+    var p = st.pick; if (!p || this.disabled) return;
+    var d = tanaOf(p.site), by = {}, order = [], n = 0;
+    p.sel.forEach(function (k) {
+      var x = k.split('|'), r = x[0], f = x[1];
+      if (!pickable(faceMap(d, r)[f])) return;
+      if (!by[r]) { by[r] = []; order.push(r); }
+      by[r].push(f); n++;
+    });
+    if (!n) { toast('選んだ面が空になっています'); return; }
+    var MAX = 12, shown = 0;
+    var list = order.map(function (r) {
+      var fs = by[r].slice(0, Math.max(0, MAX - shown)); shown += fs.length;
+      return fs.length ? '<div><b>' + esc(r) + '</b>' + fs.map(esc).join('・') + '</div>' : '';
+    }).join('') + (n > shown ? '<div>ほか' + (n - shown) + '面</div>' : '');
+    var t = p.tanto;
+    var sh = sheet('まとめて空にする', '<p style="margin:4px 0;font-size:16px;font-weight:700">' + n + '面を空にします。よろしいですか？</p>' +
+      '<div class="clrl">' + list + '</div><p style="margin:4px 0 0;font-size:13px;color:#555">' + (t ? '担当：' + esc(t.surname) + 'さん' : '') + '</p>' +
+      '<div class="two"><button type="button" class="wbtn" data-el="no">やめる</button><button type="button" class="btn" data-el="yes" style="background:#b42318">空にする</button></div>');
+    sh.q('[data-el="no"]').onclick = function () { sh.close(); };
+    sh.q('[data-el="yes"]').onclick = function () {
+      var pp = L.person();
+      var ops = order.map(function (r) {
+        var recs = [];
+        by[r].forEach(function (f) { recs = recs.concat((faceMap(d, r)[f] || []).filter(function (x) { return !x.reserve; })); });
+        var q = { opId: newId(), site: p.site, room: r, faces: by[r] }, extra = { recs: recs, label: by[r].join('・') + ' を空にする' };
+        if (t && (!pp || t.id !== pp.id)) { q.tanto = t.id; extra.who = t.surname; }
+        return mkOp(p.site, r, 'tana.clearMany', q, by[r], extra);
+      });
+      var v = curView(), here = v && by[v.room.room] || [];
+      sh.close(); endPick(); enqueue(ops);
+      flash(here); toast(n + '面を空にしました', function () {
+        var site = ops[0].site, back = [];
+        ops.forEach(function (o) {
+          var i = queue.indexOf(o);
+          if (i >= 0 && !o.sent && o !== pumping) { queue.splice(i, 1); return; }
+          if (o.done || i >= 0) addBack(o.recs.map(function (x) { return Object.assign({}, x, { keep: true }); })).forEach(function (q) {
+            back.push(mkOp(site, o.room, 'tana.add', Object.assign({ site: site, room: o.room }, q), q.faces.map(function (f) { return f.face; })));
+          });
+        });
+        saveQ();
+        if (back.length) enqueue(back); else redraw(site);
+        flash(here); toast('元に戻しました');
+      });
+    };
   };
   $('kariBtn').onclick = function () { if (curView()) startPick(); };
 
