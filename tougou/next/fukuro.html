@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261217-30">
+<meta name="sg-build" content="fukuro-20261218-31">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -290,6 +290,29 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .f .pct.st{margin-top:0;padding:0 2px}
 .f .pct.st .u{margin-top:-2px}
 .f .pct.st small{font-size:9px;line-height:.95}
+/* 2026-12-18（指示 20261218-0005）：札の字の欠けの直し。原因は札の overflow:hidden と「%済」の行の高さ（line-height:1・margin-top:-1px）で、
+   漢字・％の字の上下（字の箱は 1em より高い）が札の箱で切られていたこと（iPhone のヒラギノで目立つ）。
+   札は切らずに（overflow:visible）2行目に高さを持たせる。字の大きさ・2行の形（数字／%済）は今のまま。
+   「100」は字間を詰め、「ほぼ」は 12px（寄居の面 約29px に収める） */
+.f .pct{overflow:visible;padding:1px 2px 2px}
+.f .pct .u{line-height:1.2;margin-top:0}
+.f .pct.st{padding:0 2px 1px}
+.f .pct.st .u{line-height:1.1;margin-top:0}
+.f .pct .c3{letter-spacing:-1px}
+.f .pct .hb{display:block;font-size:12px;letter-spacing:-1px;line-height:1.2}
+.f .pct.one .u,.f .pct.one .hb{display:inline}
+.f .pct.one .u{margin-left:0}
+.f .pct.one{padding-left:1px;padding-right:1px}
+/* 森林公園でも面の幅が 36px に満たないとき（幅 320px の真ん中の部屋 約33px）は「済」を外して「50%」「ほぼ」だけ。
+   面ごとの幅で決める（container query。効かない古い端末は「50%済」のまま＝今までと同じ） */
+.view .f{container-type:inline-size}
+@container (max-width:35.9px){.f .pct.one .zm{display:none}}
+.f .pct.st.one{padding-bottom:0}
+.f .pct.st.one small{font-size:8.5px;line-height:.85}
+.f .pct.one .c3{font-size:13px;letter-spacing:-1px}
+.f .pct.one .c3+.u{font-size:8px;letter-spacing:-.8px}
+/* 混ざった面の日ごとの札：✓ と % を2行にしたので幅は「100%」まで。字間を詰め、面の幅を超えない */
+.f .dm{padding:1px 2px;letter-spacing:-.4px;line-height:1.15;max-width:calc(100% - 4px);box-sizing:border-box}
 /* 直し15：芽かき済みは右上の「済」1文字の白い丸（まだは何も出さない） */
 .f .me{position:absolute;top:1px;right:1px;width:13px;height:13px;border-radius:50%;z-index:2;font-size:10px;font-style:normal;line-height:13px;text-align:center;white-space:nowrap}
 .f .me.y{background:#fff;color:#14532d;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
@@ -348,6 +371,11 @@ body.picking.pdts .spacer{height:300px}
 .prow .big{flex:1;gap:6px}
 .prow .big button{height:44px;font-size:16px;border-radius:10px;padding:0;line-height:1.1}
 .prow .big button small{display:block;font-size:11px;font-weight:400}
+/* 2026-12-18：刈り取りは 20・50・80・ほぼ完了・100・0（戻す）の6つを3つずつ2行に（1行では「ほぼ完了」が入らない） */
+#pPct{flex-wrap:wrap}
+#pPct button{flex:1 1 calc((100% - 12px) / 3);height:40px}
+body.picking .spacer{height:296px}
+body.picking.pdts .spacer{height:346px}
 .pfoot .two{margin-top:8px}
 .pfoot .two .btn,.pfoot .two .wbtn{padding:0;height:48px;font-size:16px}
 /* まとめて空にする（指示 20261216-2125）：選ぶ状態の下のパネルに3つ目のボタン。確認の窓で面を部屋ごとに並べる */
@@ -492,7 +520,7 @@ body.picking.pdts .spacer{height:300px}
   <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><button type="button" class="who" id="pWho"></button></div>
   <div class="pdt" id="pDt" hidden></div>
   <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
-  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%<small>（戻す）</small></button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="100">100%済</button></div></div>
+  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="20">20%済</button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="90">ほぼ完了</button><button type="button" data-v="100">100%済</button><button type="button" data-v="0">0%<small>（戻す）</small></button></div></div>
   <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
@@ -846,12 +874,20 @@ body.picking.pdts .spacer{height:300px}
   /** 直し12：刈った分のしま（上から）・数字の札・芽かきの印。入れた日から2日以上なら札を灰色＋日付
    *  直し14：何もしていない状態（芽かきまだ・0%）は何も出さない。札は「50%済」「済」、芽かきは「芽済」
    *  直し15：100%も「100%済」（右上の芽かき「済」と同じ文字が2つ並ばないように）。芽かきは「済」1文字 */
+  /** 2026-12-18：「ほぼ完了」は内部の値 90。面の札は 1行目＝数字（ほぼ）・2行目＝「%済」（ほぼは「済」） */
+  var PCT_HOBO = 90;
+  function pctLab(p) {
+    p = Math.min(p, 100);
+    return p === PCT_HOBO ? '<span class="hb">ほぼ</span><span class="u"><span class="zm">済</span></span>'
+      : (p >= 100 ? '<span class="c3">100</span>' : p) + '<span class="u">%<span class="zm">済</span></span>';
+  }
   function krHtml(k, base) {
     var p = k && k.pct != null ? Number(k.pct) : 0, mek = !!(k && k.mekaki);
     if (!(p > 0) && !mek) return { ov: '', lab: '', me: '' };
     var day = String(k.at || '').slice(0, 10), stale = /^\d{4}-\d{2}-\d{2}$/.test(day) && dayNo(base) - dayNo(day) >= 2;
     var ov = !(p > 0) ? '' : p >= 100 ? '<i class="kr all"></i>' : '<i class="kr" style="height:' + p + '%"></i>';
-    var lab = !(p > 0) ? '' : '<i class="pct' + (stale ? ' st' : '') + '">' + Math.min(p, 100) + '<span class="u">%済</span>' + (stale ? '<small>' + md(day) + '</small>' : '') + '</i>';
+    // 2026-12-18：森林公園の面（幅 約37〜44px・高さ 約78px）は「50%済」を1行に（2行だと芽かきの三角の分だけ下がって札の下が面の外で欠ける）
+    var lab = !(p > 0) ? '' : '<i class="pct' + (stale ? ' st' : '') + (st.site === 'shinrin' ? ' one' : '') + '">' + pctLab(p) + (stale ? '<small>' + md(day) + '</small>' : '') + '</i>';
     var me = mek ? '<i class="me y">✓</i>' : '';   // 直し22：右上の角の三角＋✓
     return { ov: ov, lab: lab, me: me };
   }
@@ -936,7 +972,9 @@ body.picking.pdts .spacer{height:300px}
       v.forEach(function (x, i) {
         if (x.p > 0) ov += '<i class="dh h' + (i + 1) + ' kr2"></i>';
         var stale = x.p > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.at) && dayNo(base) - dayNo(x.at) >= 2;
-        var t = (x.m ? '✓' : '') + (x.p > 0 ? (stale ? '<i class="g">' + x.p + '%</i>' : x.p + '%') : '');
+        // 2026-12-18：✓ と % は2行に（「✓50%」の1行は寄居の面 約29px からはみ出して右が欠けていた）
+        var pv = x.p === PCT_HOBO ? 'ほぼ' : x.p + '%';
+        var t = (x.m ? '✓' : '') + (x.m && x.p > 0 ? '<br>' : '') + (x.p > 0 ? (stale ? '<i class="g">' + pv + '</i>' : pv) : '');
         if (t) lab += '<i class="dm d' + (i + 1) + '">' + t + '</i>';
       });
       return { ov: ov, lab: lab };
@@ -1642,7 +1680,7 @@ body.picking.pdts .spacer{height:300px}
     var nm = function (b) { return b ? esc(b) + 'さん' : ''; };
     var out = [];
     if (p.mekaki != null) out.push('芽かき：<b>' + (p.mekaki ? '済' : 'まだ') + '</b> ' + nm(p.mkBy || p.by) + dt(p.mkAt || p.at));
-    if (p.pct != null) out.push('刈り取り：<b>' + Number(p.pct) + '%</b> ' + nm(p.pctBy || p.by) + dt(p.pctAt || p.at));
+    if (p.pct != null) out.push('刈り取り：<b>' + (Number(p.pct) === PCT_HOBO ? 'ほぼ完了' : Number(p.pct) + '%') + '</b> ' + nm(p.pctBy || p.by) + dt(p.pctAt || p.at));
     return out.length ? '<div class="pwho">' + out.join('<br>') + '</div>' : '';
   }
   function openFace(room, name, recs) {
