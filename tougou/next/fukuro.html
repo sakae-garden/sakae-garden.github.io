@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261216-28">
+<meta name="sg-build" content="fukuro-20261217-29">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -317,6 +317,28 @@ body.picking .f.np{opacity:.3}
 .f.pk .pkx{display:block}
 .pfoot{position:fixed;left:0;right:0;bottom:0;z-index:200;max-width:480px;margin:0 auto;box-sizing:border-box;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.2)}
 .pfoot[hidden]{display:none}
+/* 2026-12-17：混ざった面を選んだときの「どの袋出し日に記録しますか」（横に並べ、入らなければ横に送る） */
+.pfoot .pdt{margin-top:4px;font-size:12px;color:#555}
+.pfoot .pdt[hidden]{display:none}
+.pfoot .pdt .dl{display:flex;gap:6px;overflow-x:auto;padding:3px 0 2px}
+.pfoot .pdt button{flex:0 0 auto;border:1.5px solid #c7ccd4;background:#fff;color:#888;border-radius:8px;padding:5px 8px;font-size:13px;white-space:nowrap}
+.pfoot .pdt button.on{border-color:#1f6fd1;background:#eaf2fd;color:#123}
+.pfoot .pdt button b{font-size:14px}
+body.picking.pdts .spacer{height:300px}
+/* 2026-12-17：混ざった面の日ごとの印（左上の半分＝古い日・右下の半分＝新しい日） */
+.f .dh{position:absolute;inset:0;z-index:1;pointer-events:none}
+.f .dh.h1{clip-path:polygon(0 0,100% 0,0 100%)}
+.f .dh.h2{clip-path:polygon(100% 0,100% 100%,0 100%)}
+.f .dh.dn{background:#e5e7eb}
+.f .dh.kr2{background:repeating-linear-gradient(135deg,rgba(0,0,0,.18) 0 3px,transparent 3px 7px)}
+.f .dh.w.late,.f .dh.w.today{box-shadow:inset 0 0 0 3px #d92d20}
+.f .dh.w.tmrw{box-shadow:inset 0 0 0 2px #d97706}
+.f .dm{position:absolute;z-index:4;pointer-events:none;font-style:normal;font-size:10px;font-weight:700;line-height:1.1;padding:1px 3px;border-radius:4px;background:rgba(255,255,255,.88);color:#15803d;white-space:nowrap;text-align:center}
+.f .dm.d1{left:2px;top:2px}
+.f .dm.d2{right:2px;bottom:2px}
+.f .dm i{font-style:normal;color:#b45309}
+.f .dm i.g{color:#6b7280}
+.f .dm i.r{color:#d92d20}
 .pfoot .pn{display:flex;gap:8px;align-items:baseline;height:22px;line-height:22px;font-size:14px;white-space:nowrap;overflow:hidden}
 .pfoot .pn b{font-size:18px}
 .pfoot .pn .fl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#555;font-size:12px}
@@ -463,6 +485,7 @@ body.picking .f.np{opacity:.3}
 <div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">選んで記録</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
 <div class="pfoot" id="pfoot" hidden>
   <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><button type="button" class="who" id="pWho"></button></div>
+  <div class="pdt" id="pDt" hidden></div>
   <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
   <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="0">0%<small>（戻す）</small></button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="100">100%済</button></div></div>
   <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
@@ -789,13 +812,11 @@ body.picking .f.np{opacity:.3}
   function setFaces(site, faces, carry) {
     var b = baseOf(site);
     if (!b) return;
-    if (carry) {
-      var before = {}, now = markOf(faces), old = markOf(b.faces);
-      Object.keys(old).forEach(function (k) {
-        if (old[k].prog && now[k] && now[k].ids === old[k].ids) before[k] = old[k].prog;
-      });
+    if (carry) {   // 2026-12-17：進み具合は記録ごと（GAS と同じ）→ 同じ記録 ID の前の値を引き継ぐ
+      var before = {};
+      b.faces.forEach(function (x) { if (!x.reserve && x.progress) before[String(x.id)] = x.progress; });
       faces = faces.map(function (x) {
-        var k = x.room + '|' + x.face;
+        var k = String(x.id);
         return !x.reserve && !x.progress && before[k] ? Object.assign({}, x, { progress: before[k] }) : x;
       });
     }
@@ -880,6 +901,52 @@ body.picking .f.np{opacity:.3}
     if (g.length < 2) return g.length && g[0].sk ? '<i class="kz"></i>' : '';
     return (g[0].sk ? '<i class="kz h1"></i>' : '') + (g[1] && g[1].sk ? '<i class="kz h2"></i>' : '');
   }
+  /** 2026-12-17：まとめ（groups の1つ）に入る記録（予約は除く） */
+  function grRecs(recs, gr) {
+    return (recs || []).filter(function (x) { return !x.reserve && x.date === gr.date && (x.kinsho === SAKAE) === gr.sk; });
+  }
+  function grKey(gr) { return gr.date + '|' + (gr.sk ? 1 : 0); }
+  /** 2026-12-17：まとめの芽かきの状態（mkStateOf の日ごと版）。1番の記録が無ければ null */
+  function mkStateGr(rs) {
+    var one = rs.filter(function (x) { return !BAN[x.ban]; });
+    if (!one.length) return null;
+    one = one.filter(function (x) { return !(x.progress && x.progress.mekaki); });
+    if (!one.length) return { w: 'done' };
+    var now = dayNo(C.ymd(C.now())), n = Infinity;
+    one.forEach(function (x) { n = Math.min(n, dayNo(x.date) + (x.kinsho === SAKAE ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS) - now); });
+    return n < 0 ? { w: 'late' } : n === 0 ? { w: 'today' } : n === 1 ? { w: 'tmrw' } : n < Infinity ? { w: 'soon', n: n } : null;
+  }
+  /**
+   * 2026-12-17：斜めの2色の面（袋出し日が2つ）の日ごとの印。左上の半分＝古い日・右下の半分＝新しい日。
+   * ふつう：その日の側に ✓（芽かき済）・○%済（刈った分は斜線）。両方同じ値なら null（面全体の札のまま）。
+   * 芽かき：済の側だけ灰色、遅れ・今日・明日の枠と「あと○日」もその日の側に。両方済なら null（面全体を灰色）
+   */
+  function dayMarks(recs, g, mk, base) {
+    if (g.length !== 2) return null;
+    var ps = g.map(function (gr) { return progOf(grRecs(recs, gr)); });
+    var ov = '', lab = '';
+    if (!mk) {
+      var v = ps.map(function (k) { return { p: k && k.pct != null ? Math.min(Number(k.pct) || 0, 100) : 0, m: !!(k && k.mekaki), at: String(k && k.at || '').slice(0, 10) }; });
+      if (v[0].p === v[1].p && v[0].m === v[1].m) return null;
+      v.forEach(function (x, i) {
+        if (x.p > 0) ov += '<i class="dh h' + (i + 1) + ' kr2"></i>';
+        var stale = x.p > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.at) && dayNo(base) - dayNo(x.at) >= 2;
+        var t = (x.m ? '✓' : '') + (x.p > 0 ? (stale ? '<i class="g">' + x.p + '%</i>' : x.p + '%') : '');
+        if (t) lab += '<i class="dm d' + (i + 1) + '">' + t + '</i>';
+      });
+      return { ov: ov, lab: lab };
+    }
+    var s = g.map(function (gr) { return mkStateGr(grRecs(recs, gr)); });
+    if (s[0] && s[1] && s[0].w === 'done' && s[1].w === 'done') return null;
+    s.forEach(function (x, i) {
+      if (!x) return;
+      var c = 'dh h' + (i + 1);
+      if (x.w === 'done') { ov += '<i class="' + c + ' dn"></i>'; lab += '<i class="dm d' + (i + 1) + '">✓済</i>'; }
+      else if (x.w === 'soon') lab += '<i class="dm d' + (i + 1) + '"><i class="g">あと<br>' + x.n + '日</i></i>';   // 面の幅に収めるため2行
+      else { ov += '<i class="' + c + ' w ' + x.w + '"></i>'; lab += '<i class="dm d' + (i + 1) + '"><i class="' + (x.w === 'tmrw' ? '' : 'r') + '">' + MW_LAB[x.w] + '</i></i>'; }
+    });
+    return { ov: ov, lab: lab };
+  }
   function faceHtml(room, name, recs, h, base, pm) {
     var g = groups(recs), sel = pm[name] ? ' pend' : '', pd = pm[name] ? '<i class="pd">⟳</i>' : '';
     if (st.mkSet && st.mkSet[room + '|' + name]) sel += ' mkhl';   // 芽かき予定の選んだ項目の面（直し19：解除するまで残す）
@@ -889,7 +956,8 @@ body.picking .f.np{opacity:.3}
       else { sel += st.pick.sel.indexOf(room + '|' + name) >= 0 ? ' pk' : ''; pd += '<i class="pkx"></i>'; }
     }
     // 直し23・直し24：芽かきの表示。済み＝グレー＋✓済、遅れ・今日・明日＝枠＋札、まだ先＝「あと○日」。しま・%・三角は出さない
-    var mk = st.vmode === 'mk', ms = mk ? mkStateOf(room, name, recs) : null, mwl = '';
+    var mk = st.vmode === 'mk', dmk = g.length === 2 && !isResv(recs) ? dayMarks(recs, g, mk, base) : null;   // 2026-12-17：混ざった面は日ごと
+    var ms = mk && !dmk ? mkStateOf(room, name, recs) : null, mwl = '';
     if (ms && ms.w === 'done') { sel += ' mdone'; pd += '<i class="mdn"><span>✓</span>済</i>'; }
     else if (ms && ms.w === 'soon') mwl = '<i class="mwl soon">あと<br>' + ms.n + '日</i>';   // 面の幅に収めるため2行
     else if (ms) { pd += '<i class="mwf' + (ms.w === 'tmrw' ? ' tmrw' : '') + '"></i>'; mwl = '<i class="mwl ' + ms.w + '">' + MW_LAB[ms.w] + '</i>'; }
@@ -901,7 +969,7 @@ body.picking .f.np{opacity:.3}
     var kz = kzHtml(g), hk = isSakae(recs) ? ' hk' : '';
     // 「栄」の札は栄の側の角に（右下。栄が左上の半分だけなら左上）
     var sk = !hk ? '' : g.length > 1 && g[0].sk && !g[1].sk ? SK.replace('"sk"', '"sk tl"') : SK;
-    var k = mk ? { ov: '', lab: mwl, me: '' } : krHtml(progOf(recs), base);   // 直し12・直し23（芽かきの表示は札だけ）
+    var k = dmk ? { ov: dmk.ov, lab: dmk.lab, me: '' } : mk ? { ov: '', lab: mwl, me: '' } : krHtml(progOf(recs), base);   // 直し12・直し23（芽かきの表示は札だけ）
     var bh = banHtml(banOf(recs)), hb = (bh ? ' hb' : '') + (k.me ? ' mke' : '');   // 直し16・直し22（三角の分だけ文字を下げる）
     if (g.length === 1) {
       return '<div class="f' + hk + hb + sel + '"' + attr + 'background:' + colorOf(g[0].date) + '">' + kz + k.ov + pd + old + sk + k.me + bh +
@@ -1074,7 +1142,8 @@ body.picking .f.np{opacity:.3}
     if (!recs || !recs.length || isResv(recs)) return null;
     var one = recs.filter(function (x) { return !x.reserve && !BAN[x.ban]; });
     if (!one.length) return null;
-    var p = progOf(recs); if (p && p.mekaki) return { w: 'done' };
+    one = one.filter(function (x) { return !(x.progress && x.progress.mekaki); });   // 2026-12-17：記録ごと。全部済みのときだけ面が済み
+    if (!one.length) return { w: 'done' };
     var w = st.mkW[room + '|' + name]; if (w) return { w: w };
     var now = dayNo(C.ymd(C.now())), n = Infinity;
     one.forEach(function (x) { n = Math.min(n, dayNo(x.date) + (x.kinsho === SAKAE ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS) - now); });
@@ -1084,10 +1153,10 @@ body.picking .f.np{opacity:.3}
     var out = { today: [], late: [], tmrw: [] }, at = {}, now = dayNo(C.ymd(C.now())), fms = {};
     (d.faces || []).forEach(function (x) { if (!faceOn(d, x.room, x.face)) return; var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
     Object.keys(fms).forEach(function (k) {
-      var recs = fms[k], p = progOf(recs);
-      if (isResv(recs) || p && p.mekaki) return;
+      var recs = fms[k];
+      if (isResv(recs)) return;
       recs.forEach(function (x) {
-        if (BAN[x.ban]) return;
+        if (BAN[x.ban] || x.progress && x.progress.mekaki) return;   // 2026-12-17：芽かき済みは記録ごと
         var sk = x.kinsho === SAKAE, due = dayNo(x.date) + (sk ? MEKAKI_DAYS_SAKAE : MEKAKI_DAYS);
         var w = due === now ? 'today' : due < now ? 'late' : due === now + 1 ? 'tmrw' : ''; if (!w) return;   // 直し21：明日（予告）も
         var key = w + '|' + x.date + '|' + (sk ? 1 : 0);
@@ -1137,9 +1206,10 @@ body.picking .f.np{opacity:.3}
     var fms = {}, out = [];
     (d.faces || []).forEach(function (x) { if (!faceOn(d, x.room, x.face)) return; var k = x.room + '|' + x.face; (fms[k] = fms[k] || []).push(x); });
     Object.keys(fms).forEach(function (k) {
-      var recs = fms[k], p = progOf(recs);
-      if (isResv(recs) || p && p.mekaki) return;
-      if (recs.some(function (x) { return !BAN[x.ban] && x.date === sel.date && (x.kinsho === SAKAE) === sel.sk; })) out.push(k);
+      var recs = fms[k];
+      if (isResv(recs)) return;
+      // 2026-12-17：芽かき済みは記録ごと（混ざった面でもう一方の日が済でも、この日が済でなければ該当）
+      if (recs.some(function (x) { return !BAN[x.ban] && !(x.progress && x.progress.mekaki) && x.date === sel.date && (x.kinsho === SAKAE) === sel.sk; })) out.push(k);
     });
     return out;
   }
@@ -1368,6 +1438,7 @@ body.picking .f.np{opacity:.3}
       });
       case 'tana.progress': return faces.map(function (x) {   // 直し12：入れた方だけ変え、入れなかった方は前の値のまま
         if (!here(x) || x.reserve) return x;
+        if (Array.isArray(p.ids) && p.ids.indexOf(String(x.id)) < 0) return x;   // 2026-12-17：選んだ袋出し日の記録だけ
         var k = x.progress || { pct: null, mekaki: null };
         var np = { pct: p.pct != null ? p.pct : k.pct, mekaki: p.mekaki != null ? p.mekaki === '済' : k.mekaki, at: o.at, by: o.who,
                    mkBy: k.mkBy || '', mkAt: k.mkAt || '', pctBy: k.pctBy || '', pctAt: k.pctAt || '' };   // 直し22：芽かき・刈り取りそれぞれの担当
@@ -1874,7 +1945,7 @@ body.picking .f.np{opacity:.3}
   function endPick(fromPop) {
     if (!st.pick) return;
     st.pick = null;
-    document.body.classList.remove('picking');
+    document.body.classList.remove('picking', 'pdts');
     $('pband').hidden = true; $('pfoot').hidden = true; $('foot').hidden = st.tab !== 'tana';
     if (fromPop !== true && pickHist) { pickHist = false; skipPop++; history.back(); }
     placeToast(); renderTana();
@@ -1898,9 +1969,46 @@ body.picking .f.np{opacity:.3}
     $('pList').textContent = p.sel.map(function (k) { var x = k.split('|'); return many ? x[0] + ':' + x[1] : x[1]; }).join('・');
     Array.prototype.forEach.call($('pMek').children, function (b) { b.classList.toggle('on', b.dataset.v === p.mekaki); });
     Array.prototype.forEach.call($('pPct').children, function (b) { b.classList.toggle('on', Number(b.dataset.v) === p.pct); });
-    $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null;
+    var dg = pickDates(p);
+    $('pDt').hidden = !dg;
+    document.body.classList.toggle('pdts', !!dg);
+    $('pDt').innerHTML = !dg ? '' : 'どの袋出し日に記録しますか<div class="dl">' + dg.map(function (x) {
+      return '<button type="button" data-k="' + x.key + '" class="' + (x.on ? 'on' : '') + '">' + (x.on ? '☑' : '☐') + ' ' + md(x.date) + '分（' + (x.sk ? '栄' : '月夜野') + '）<b>' + num(x.count) + '</b>個</button>';
+    }).join('') + '</div>';
+    $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null || !!dg && !dg.some(function (x) { return x.on; });
     $('pClr').disabled = !p.sel.length;
   }
+  /**
+   * 2026-12-17：選んだ面の袋出し日（＋月夜野／栄）。選んだ面に混ざった面（袋出し日が2つ以上）があるときだけ返す（無ければ null＝今までどおり）。
+   * ☑の既定は全部。芽かき予定の帯の項目を選んでいて、その日が入っていれば、その日だけ。押したものは p.chk に覚える
+   */
+  function pickDates(p) {
+    var d = tanaOf(p.site); if (!d) return null;
+    var at = {}, out = [], mixed = false;
+    p.sel.forEach(function (k) {
+      var x = k.split('|'), recs = faceMap(d, x[0])[x[1]];
+      if (!pickable(recs)) return;
+      var g = groups(recs); if (g.length > 1) mixed = true;
+      g.forEach(function (gr) {
+        var key = grKey(gr);
+        if (!(key in at)) { at[key] = out.length; out.push({ key: key, date: gr.date, sk: gr.sk, count: 0 }); }
+        out[at[key]].count += gr.count;
+      });
+    });
+    if (!mixed) return null;
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.sk - b.sk; });
+    var mk = st.mkSel && (st.mkSel.date + '|' + (st.mkSel.sk ? 1 : 0)), only = mk && (mk in at);
+    out.forEach(function (x) { x.on = p.chk && x.key in p.chk ? p.chk[x.key] : only ? x.key === mk : true; });
+    return out;
+  }
+  $('pDt').onclick = function (e) {
+    var b = e.target.closest('button[data-k]'), p = st.pick; if (!b || !p) return;
+    var dg = pickDates(p) || [], cur = dg.filter(function (x) { return x.key === b.dataset.k; })[0];
+    p.chk = p.chk || {};
+    dg.forEach(function (x) { if (!(x.key in p.chk)) p.chk[x.key] = x.on; });   // 今の見え方を固定してから1つだけ替える
+    p.chk[b.dataset.k] = !(cur && cur.on);
+    drawPick();
+  };
   $('pMek').onclick = function (e) {
     var b = e.target.closest('button'); if (!b || !st.pick) return;
     st.pick.mekaki = st.pick.mekaki === b.dataset.v ? null : b.dataset.v; drawPick();
@@ -1923,16 +2031,23 @@ body.picking .f.np{opacity:.3}
   };
   $('pGo').onclick = function () {
     var p = st.pick; if (!p || this.disabled) return;
-    var d = tanaOf(p.site), by = {}, order = [];
+    var d = tanaOf(p.site), by = {}, order = [], dg = pickDates(p), on = {}, ids = {};
+    (dg || []).forEach(function (x) { if (x.on) on[x.key] = 1; });
     p.sel.forEach(function (k) {   // 選んでいる間に空になった面は外す
-      var x = k.split('|'), r = x[0], f = x[1];
-      if (!pickable(faceMap(d, r)[f])) return;
+      var x = k.split('|'), r = x[0], f = x[1], recs = faceMap(d, r)[f];
+      if (!pickable(recs)) return;
+      if (dg) {   // 2026-12-17：袋出し日を選んでいるときは☑の日の記録だけ（1つも無い面は送らない）
+        var my = recs.filter(function (y) { return !y.reserve && on[grKey({ date: y.date, sk: y.kinsho === SAKAE })]; }).map(function (y) { return String(y.id); });
+        if (!my.length) return;
+        ids[r] = (ids[r] || []).concat(my);
+      }
       if (!by[r]) { by[r] = []; order.push(r); }
       by[r].push(f);
     });
-    if (!order.length) { toast('選んだ面が空になっています'); return; }
+    if (!order.length) { toast(dg ? '☑の袋出し日の記録がありません' : '選んだ面が空になっています'); return; }
     var ops = order.map(function (r) {
       var q = { opId: newId(), site: p.site, room: r, faces: by[r] };
+      if (dg) q.ids = ids[r];
       if (p.mekaki != null) q.mekaki = p.mekaki;
       if (p.pct != null) q.pct = p.pct;
       var t = p.tanto, pp = L.person(), extra = { label: by[r].join('・') + ' の刈り取り・芽かき' };
