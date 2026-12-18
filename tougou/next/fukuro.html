@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-37">
+<meta name="sg-build" content="fukuro-20261218-38">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -1834,7 +1834,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     var d = tanaOf(st.site), site = st.site, base = (d && d.today) || today;
     var hasRec = recs.some(function (x) { return !x.reserve; }), ban0 = banOf(recs), ban = ban0;   // 直し17：面の番手を直す（棚卸し用）
     var sh = sheet(esc(siteRoom(room)) + '　' + esc(name), whoHtml(progOf(recs)) +
-      (hasRec ? '<h3>番手</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' : '') +
+      (hasRec ? '<h3>何番？</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' : '') +
       '<div style="margin-top:4px">' + recs.map(function (x, i) {
         return '<div class="erow" data-i="' + i + '"><div class="eh"><span><i' + (x.kinsho === SAKAE ? ' class="ksw"' : '') + ' style="background:' + colorOf(x.date) + '"></i>並べた日' + (x.kinsho === SAKAE ? SK : '') + '</span><span class="who">' + esc(x.surname || '') + '</span></div>' +
           '<div class="ein"><span class="dpick"><button type="button" class="dbox" tabindex="-1" data-el="dl">' + md(x.date) + '</button>' +
@@ -1997,7 +1997,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     (preset || []).forEach(function (f) { if (canPick(f) && rec.order.indexOf(f) < 0) rec.order.push(f); });
     var sh = sheet('',
       // 直し16：番手（一番上）。1面の個数は番手で決まる（選ぶ欄はなくした）
-      '<h3>番手</h3><div class="pills" data-el="ban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' +
+      '<h3>何番？</h3><div class="pills" data-el="ban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' +
       '<div class="banrow" data-el="per"></div>' +
       '<div class="pills" data-el="mode" style="margin-top:12px"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">袋出し予約</button></div>' +
       '<h3 data-el="kh">① 菌床</h3><div class="pills" data-el="kin"><button type="button" data-k="">月夜野（完熟）</button><button type="button" data-k="栄">栄（自社培養）</button></div>' +
@@ -2259,7 +2259,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     var b = f.kinsho === SAKAE ? baiOf(list.length ? list[0].site : st.site) : null;
     var needBan = f.tk && !f.ban;   // 指示 1155：番手を選ぶまで記録できない（知らせはエラーの行に出さず1行目の小さな字に＝パネルの高さを変えない）
     $('rBanSel').classList.toggle('need', needBan);
-    $('rCap').textContent = needBan ? '番手を選ぶ' : !list.length ? '面をタップして選ぶ' : '空き' + cap + '個' + (f.kinsho === SAKAE && b ? '・培養舎の残り' + num(b.total) + '個' : '');
+    $('rCap').textContent = needBan ? '何番か選ぶ' : !list.length ? '面をタップして選ぶ' : '空き' + cap + '個' + (f.kinsho === SAKAE && b ? '・培養舎の残り' + num(b.total) + '個' : '');
     if (list.length && !needBan) {
       if (!(total >= 1) || total !== Math.floor(total)) bad = '合計は個数（整数）で入れてください';
       else if (cnt.some(function (n) { return n < 1; })) bad = '合計が面の数より少なすぎます';
@@ -2270,7 +2270,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     $('rErr').textContent = bad;
     $('rGo').textContent = f.resv ? '予約する' : '記録する';
     $('rGo').disabled = !list.length || !!bad || needBan;
-    $('rMini').innerHTML = needBan ? '番手を選ぶ' : list.length ? '<b>' + list.length + '</b>面・合計<b>' + (total === total ? num(total) : '–') + '</b>個' : '面をタップ';
+    $('rMini').innerHTML = needBan ? '何番か選ぶ' : list.length ? '<b>' + list.length + '</b>面・合計<b>' + (total === total ? num(total) : '–') + '</b>個' : '面をタップ';
     fitTana();
   }
   // たたむ（1行＝選んだ面の数・合計・記録する）／ひらく。図はたたんだ高さで縮め直す
