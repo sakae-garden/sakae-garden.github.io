@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-34">
+<meta name="sg-build" content="fukuro-20261218-35">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -522,6 +522,38 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
 #rfoot.fold .pn,#rfoot.fold .rr,#rfoot.fold .err,#rfoot.fold .rsub,#rfoot.fold #rStop{display:none}
 #rfoot.fold .rmini{display:block}
 #rfoot.fold .two{margin-top:0}
+/* 2026-12-18（指示 1120）：選んで記録のパネルも低く（4行・約160px）。袋出しの場所のパネルと同じ作り。
+   0行目＝選んだ面の数・面（混ざった面があるときは袋出し日。入らなければ横に送る）、1行目＝芽かき、2行目＝刈り取り6つ（1行）、
+   3行目＝担当（小さく）・空にする・やめる・記録する。上の端の ▼ で1行（選んだ面の数・記録する）にたたむ */
+#pfoot{padding-top:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#pfoot .pn{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:26px;line-height:26px;align-items:center}
+#pfoot .pn::-webkit-scrollbar{display:none}
+#pfoot .pn>span:first-child{flex:0 0 auto}
+#pfoot .pdt{flex:0 0 auto;margin:0;display:flex;align-items:center;gap:4px;line-height:1}
+#pfoot .pdt .dl{display:flex;gap:4px;padding:0;overflow:visible}
+#pfoot .pdt button{height:24px;padding:0 6px;font-size:12px}
+#pfoot .pdt button b{font-size:13px}
+#pfoot.pdts .fl{display:none}
+#pfoot .prow{margin-top:4px;gap:4px}
+#pfoot .prow>span{flex:0 0 auto;width:auto;font-size:12px;white-space:nowrap}
+#pfoot .prow .big{gap:4px;min-width:0}
+#pfoot .prow .big button{flex:1 1 0;min-width:0;height:34px;font-size:15px;border-radius:9px;white-space:nowrap;overflow:hidden}
+#pfoot .prow .big button small{display:inline;font-size:11px}
+#pfoot #pPct{flex-wrap:nowrap}
+#pfoot #pPct button{flex:1 1 0;height:34px;font-size:14px;letter-spacing:-.3px}
+#pfoot #pPct button small{display:block;font-size:9px;line-height:1}
+#pfoot .two{margin-top:5px;align-items:center;gap:5px}
+#pfoot .two .btn,#pfoot .two .wbtn{height:40px;font-size:15px}
+#pfoot .two .who{flex:1;min-width:0;padding:0;background:none;color:#1f6fd1;text-decoration:underline;font-size:11px;line-height:1.25;text-align:left;overflow:hidden;max-height:42px;word-break:break-all}
+#pfoot .two #pClr{flex:0 0 66px;font-size:14px}
+#pfoot .two #pStop{flex:0 0 56px;font-size:14px}
+#pfoot .two #pGo{flex:0 0 88px}
+#pfoot .rmini{display:none;flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pfoot .rmini b{font-size:17px}
+#pfoot.fold .pn,#pfoot.fold .prow,#pfoot.fold .who,#pfoot.fold #pClr,#pfoot.fold #pStop{display:none}
+#pfoot.fold .rmini{display:block}
+#pfoot.fold .two{margin-top:0}
+@media (max-width:350px){#pfoot .prow .big button{font-size:14px}#pfoot #pPct button{font-size:13px}#pfoot .two #pClr{flex-basis:62px;font-size:13px}#pfoot .two #pStop{flex-basis:52px;font-size:13px}#pfoot .two #pGo{flex-basis:80px}}
 /* 選択中は棚の図（部屋のタブ・図・横送り）をまとめて縮めて、下のパネルに隠れないようにする（倍率は JS の fitTana） */
 .tzoom{transform-origin:50% 0}
 </style>
@@ -563,11 +595,11 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
 </div>
 <div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">選んで記録</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
 <div class="pfoot" id="pfoot" hidden>
-  <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><button type="button" class="who" id="pWho"></button></div>
-  <div class="pdt" id="pDt" hidden></div>
-  <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">済み</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
-  <div class="prow"><span>刈り取り<br>進み具合</span><div class="big" id="pPct"><button type="button" data-v="20">20%済</button><button type="button" data-v="50">50%済</button><button type="button" data-v="80">80%済</button><button type="button" data-v="90">ほぼ完了</button><button type="button" data-v="100">100%済</button><button type="button" data-v="0">0%<small>（戻す）</small></button></div></div>
-  <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
+  <button type="button" class="rfold" id="pFold" aria-label="パネルをたたむ">▼</button>
+  <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><span class="pdt" id="pDt" hidden></span></div>
+  <div class="prow"><span>芽かき</span><div class="big" id="pMek"><button type="button" data-v="済">芽かき済</button><button type="button" data-v="まだ">まだ<small>（戻す）</small></button></div></div>
+  <div class="prow"><span>刈り取り</span><div class="big" id="pPct"><button type="button" data-v="20">20%</button><button type="button" data-v="50">50%</button><button type="button" data-v="80">80%</button><button type="button" data-v="90">ほぼ</button><button type="button" data-v="100">100%</button><button type="button" data-v="0">0%<small>戻す</small></button></div></div>
+  <div class="two"><span class="rmini" id="pMini"></span><button type="button" class="who" id="pWho"></button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
 </div>
 <div class="pfoot" id="rfoot" hidden>
   <button type="button" class="rfold" id="rFold" aria-label="パネルをたたむ">▼</button>
@@ -1155,7 +1187,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
       if (tzKey) { w.style.transform = ''; w.style.marginBottom = ''; sp.style.height = ''; tzKey = ''; }
       return;
     }
-    var pr = pn.getBoundingClientRect(), fh = fo.offsetHeight + (st.fk ? 20 : 0) + 6;   // 20＝たたむ ▼ のつまみ
+    var pr = pn.getBoundingClientRect(), fh = fo.offsetHeight + 20 + 6;   // 20＝たたむ ▼ のつまみ（どちらのパネルにもある）
     var avail = pr.bottom - pr.top - fh, H = w.offsetHeight;
     if (!H || avail <= 0) return;
     var s = Math.max(0.5, Math.min(1, Math.floor(avail / H * 1000) / 1000));
@@ -2273,6 +2305,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     var pp = L.person();   // 直し22：担当の初期値＝この端末の人
     st.pick = { site: st.site, sel: [], mekaki: null, pct: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null };
     document.body.classList.add('picking');
+    $('pfoot').classList.remove('fold'); $('pFold').textContent = '▼'; $('pFold').setAttribute('aria-label', 'パネルをたたむ');
     $('pband').hidden = false; $('foot').hidden = true; $('pfoot').hidden = false;
     drawTanto();
     if (!pickHist) { try { history.pushState({ sgPick: 1 }, ''); pickHist = true; } catch (e) { /* 戻るでやめられないだけ */ } }
@@ -2308,13 +2341,22 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     var dg = pickDates(p);
     $('pDt').hidden = !dg;
     document.body.classList.toggle('pdts', !!dg);
-    $('pDt').innerHTML = !dg ? '' : 'どの袋出し日に記録しますか<div class="dl">' + dg.map(function (x) {
+    $('pfoot').classList.toggle('pdts', !!dg);   // 指示 1120：袋出し日は0行目に（面の一覧の代わり。入らなければ横に送る）
+    $('pDt').innerHTML = !dg ? '' : '袋出し日<span class="dl">' + dg.map(function (x) {
       return '<button type="button" data-k="' + x.key + '" class="' + (x.on ? 'on' : '') + '">' + (x.on ? '☑' : '☐') + ' ' + md(x.date) + '分（' + (x.sk ? '栄' : '月夜野') + '）<b>' + num(x.count) + '</b>個</button>';
-    }).join('') + '</div>';
+    }).join('') + '</span>';
     $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null || !!dg && !dg.some(function (x) { return x.on; });
     $('pClr').disabled = !p.sel.length;
+    var lab = [p.mekaki === '済' ? '芽かき済' : p.mekaki === 'まだ' ? '芽かきまだ' : '', p.pct == null ? '' : p.pct === 90 ? 'ほぼ完了' : p.pct + '%'].filter(Boolean).join('・');
+    $('pMini').innerHTML = p.sel.length ? '<b>' + p.sel.length + '</b>面' + (lab ? '・' + esc(lab) : '') : '面をタップ';
     fitTana();
   }
+  // 指示 1120：たたむ（1行＝選んだ面の数・記録する）／ひらく。図はたたんだ高さで縮め直す
+  $('pFold').onclick = function () {
+    var on = $('pfoot').classList.toggle('fold');
+    this.textContent = on ? '▲' : '▼'; this.setAttribute('aria-label', on ? 'パネルをひらく' : 'パネルをたたむ');
+    fitTana();
+  };
   /**
    * 2026-12-17：選んだ面の袋出し日（＋月夜野／栄）。選んだ面に混ざった面（袋出し日が2つ以上）があるときだけ返す（無ければ null＝今までどおり）。
    * ☑の既定は全部。芽かき予定の帯の項目を選んでいて、その日が入っていれば、その日だけ。押したものは p.chk に覚える
@@ -2358,7 +2400,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   /** 直し22：担当。「変える」で名簿から選び直す（この記録だけ。この端末の人 sg.person は変えない） */
   function drawTanto() {
     var t = st.pick && st.pick.tanto;
-    $('pWho').textContent = t ? '担当：' + t.surname + 'さん（変える）' : '担当を選ぶ';
+    $('pWho').textContent = t ? '担当 ' + t.surname + 'さん（変える）' : '担当を選ぶ';
   }
   $('pWho').onclick = function () {
     if (!st.pick) return;
