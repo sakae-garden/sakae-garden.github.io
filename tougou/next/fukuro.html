@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-35">
+<meta name="sg-build" content="fukuro-20261218-36">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -506,7 +506,18 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
 #rfoot .rr{display:flex;gap:6px;align-items:center;margin-top:5px}
 #rfoot .rr .pills{gap:4px;min-width:0}
 #rfoot .rr .pills button{height:34px;font-size:13px;border-radius:17px;background:#fff;padding:0 4px;white-space:nowrap;min-width:0;overflow:hidden}
-#rfoot #rMode{flex:1.25}
+#rfoot #rBanSel{flex:1}
+#rfoot .rr .pills[hidden]{display:none}
+/* 2026-12-18（指示 1125）：タンク出しの場所を選ぶ状態は青（袋出しの緑と見分ける）。番手（2番・3番・休養）を1行目で選ぶ */
+.pband.fk.tk{background:#dbeafe;color:#1e3a8a;border-bottom-color:#93c5fd}
+body.fking.fktk .f .pkx{box-shadow:inset 0 0 0 4px #1d4ed8,inset 0 0 0 5px #fff}
+body.fking.fktk .f .pkx::after{background:#1d4ed8}
+body.fking.fktk .f .fka{color:#1d4ed8}
+#rfoot .pills.fkm .on.tk{border-color:#1d4ed8;background:#dbeafe;color:#1e3a8a}
+/* 空の面のメニュー（袋出し・タンク出し） */
+.emn{display:flex;gap:10px;margin:4px 0 6px}
+.emn button{flex:1;height:58px;border-radius:12px;font-size:17px;font-weight:700;border:1.5px solid #15803d;background:#dcfce7;color:#14532d}
+.emn button[data-m="tk"]{border-color:#1d4ed8;background:#dbeafe;color:#1e3a8a}
 #rfoot #rKin{flex:1}
 #rfoot #rDates{flex:1}
 #rfoot .rtot{flex:0 0 auto}
@@ -593,7 +604,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   <div class="upc" id="bUpc"></div>
   <div class="spacer"></div>
 </div>
-<div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">選んで記録</button><button type="button" class="btn" id="recBtn">袋出しを記録</button></div></div>
+<div class="foot" id="foot" hidden><div class="two"><button type="button" class="btn kbtn" id="kariBtn">芽かき・刈り取り</button></div></div>
 <div class="pfoot" id="pfoot" hidden>
   <button type="button" class="rfold" id="pFold" aria-label="パネルをたたむ">▼</button>
   <div class="pn"><span>選んだ面 <b id="pN">0</b>面</span><span class="fl" id="pList"></span><span class="pdt" id="pDt" hidden></span></div>
@@ -604,10 +615,10 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
 <div class="pfoot" id="rfoot" hidden>
   <button type="button" class="rfold" id="rFold" aria-label="パネルをたたむ">▼</button>
   <div class="pn"><span>選んだ面 <b id="rN">0</b>面</span><span class="fl" id="rList"></span><small class="rcap" id="rCap"></small></div>
-  <div class="rr"><div class="pills fkm" id="rMode"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">予約</button></div><div class="pills" id="rKin"><button type="button" data-k="">月夜野</button><button type="button" data-k="栄">栄</button></div></div>
+  <div class="rr"><div class="pills fkm" id="rBanSel" hidden><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="休">休養</button></div><div class="pills" id="rKin"><button type="button" data-k="">月夜野</button><button type="button" data-k="栄">栄</button></div></div>
   <div class="rr"><div class="pills" id="rDates"><button type="button" data-m="first"></button><span class="dpick"><button type="button" data-m="pick" tabindex="-1"></button><input type="date" id="rPick" aria-label="日付を選ぶ"></span></div><div class="rtot"><span>合計</span><input type="text" inputmode="numeric" autocomplete="off" id="rTot">個</div></div>
   <div class="err" id="rErr"></div>
-  <div class="two"><span class="rmini" id="rMini"></span><span class="rsub"><button type="button" class="who" id="rWho"></button><button type="button" class="rban" id="rBan">番手を選んで記録</button></span><button type="button" class="wbtn" id="rStop">やめる</button><button type="button" class="btn" id="rGo" disabled>記録する</button></div>
+  <div class="two"><span class="rmini" id="rMini"></span><span class="rsub"><button type="button" class="who" id="rWho"></button></span><button type="button" class="wbtn" id="rStop">やめる</button><button type="button" class="btn" id="rGo" disabled>記録する</button></div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
 
@@ -831,7 +842,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     var d = tanaOf(st.site);
     $('tanaLoad').hidden = !(st.tanaBusy[st.site] && d && d.rooms && d.rooms.length);
     $('pager').classList.toggle('wait', tanaWait());
-    $('recBtn').disabled = $('kariBtn').disabled = tanaWait();
+    $('kariBtn').disabled = tanaWait();
     drawReload();
   }
   /** 直し11：Cloud Run の tanaList（ログイン不要）。8秒で返らない・読めない（501／503 等）なら GAS tana.list */
@@ -1531,8 +1542,23 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     var recs = recsOf(name);
     if (isResv(recs)) openResv(v.room, name, recs);
     else if (recs.length) openFace(v.room, name, recs);
-    else if (clrOf(st.site, v.room.room, name)) openRecord(v.room, [name]);   // 7日以内に空にした記録がある面は今の画面（一番上に「元に戻す」）
-    else startFk(v.room.room, name);   // 2026-12-18：空の面はその面を選んだ状態で元の図から選ぶ
+    else openEmpty(v.room, name);   // 2026-12-18（指示 1125）：空の面は小さなメニュー［袋出し］［タンク出し］
+  }
+  /** 空の面のメニュー。選んだらその面を選んだ状態で元の図から選ぶ（袋出し＝緑・タンク出し＝青）。7日以内に空にした記録があれば一番上に「元に戻す」 */
+  function openEmpty(room, name) {
+    var cg = clrOf(st.site, room.room, name);
+    var sh = sheet(esc(room.room + ' ' + name),
+      (cg ? '<button type="button" class="rstb" data-el="restore">' + esc('元に戻す：' + clrText(cg)) + '</button>' : '') +
+      '<div class="emn" data-el="emn"><button type="button" data-m="fk">袋出し</button><button type="button" data-m="tk">タンク出し</button></div>');
+    if (cg) sh.q('[data-el="restore"]').onclick = function () { sh.close(); confirmRestore(room.room, name, cg); };
+    sh.q('[data-el="emn"]').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      // 画面で足した履歴をそのまま選ぶ状態の履歴に使う（閉じて戻してから足し直すと、戻るが2回になる）
+      var keep = histOn; histOn = false; sh.close(true);
+      if (keep) pickHist = true;
+      startFk(room.room, name, b.dataset.m === 'tk');
+      if (!st.fk && keep) { pickHist = false; skipPop++; history.back(); }
+    };
   }
 
   // ---------------------------------------------------------------- 合図・元に戻す
@@ -1994,7 +2020,8 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
       sh.q('[data-el="ttl"]').textContent = (rec.ban !== '1' ? '記録する' : rec.resv ? '袋出しを予約' : '袋出しを記録') + '　' + room.room + 'の部屋';
       var one = rec.ban === '1';   // 直し16：袋出し予約・菌床は1番のときだけ
       sh.q('[data-el="fh"]').textContent = (one ? '③ ' : '') + '置いた面（タップで選ぶ・もう一度で外す）';
-      sh.q('[data-el="mode"]').hidden = !one; sh.q('[data-el="kh"]').hidden = !one; sh.q('[data-el="kin"]').hidden = !one; sh.q('[data-el="kleft"]').hidden = !one;   // 拠点は右上に出ている（見本どおり）
+      sh.q('[data-el="mode"]').hidden = true;   // 指示 1125：袋出し予約は新しく作らない（今ある予約は予約の画面で扱う）
+      sh.q('[data-el="kh"]').hidden = !one; sh.q('[data-el="kin"]').hidden = !one; sh.q('[data-el="kleft"]').hidden = !one;   // 拠点は右上に出ている（見本どおり）
       Array.prototype.forEach.call(sh.q('[data-el="mode"]').children, function (b) {
         var on = (b.dataset.m === 'resv') === rec.resv;
         b.classList.toggle('on', on); b.classList.toggle('rv', on && rec.resv);
@@ -2136,7 +2163,6 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     };
     drawMode(); drawDates(); drawPer(); resetTotal();
   }
-  $('recBtn').onclick = function () { var v = curView(); if (v) startFk(); };
 
   /**
    * 2026-12-18（指示 1020）：袋出しの場所を元の棚の図で選ぶ（1番の袋出し・予約）。「選んで記録」（st.pick）と同じ作りで、状態は st.fk に別に持つ。
@@ -2144,19 +2170,25 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
    * 下のパネル（#rfoot）で 記録／予約・菌床・日・合計 → 拠点・部屋ごとに tana.add を1件ずつ順番待ちで送る（GAS は今までどおり部屋ごと）。
    * 担当は tana.add の tanto（端末の人と違うときだけ送る）。休養・2番・3番は「番手を選んで記録」で今の画面（openRecord）へ
    */
-  function fkPer(site) { return site === 'shinrin' ? 36 : 42; }   // 1番の1面の個数（perFor と同じ）
+  // 指示 1125：タンク出し（st.fk.tk）＝休養・2番・3番を置く（今の記録の画面 openRecord の番手と同じ tana.add ban）。袋出し予約は新しく作らない（resv は常に false）
+  function fkPer(site, room, ban) {   // 番手で決まる1面の個数（perFor と同じ）
+    if (site === 'shinrin') return ban === '1' ? 36 : 42;
+    if (room === '真ん中') return ban === '1' ? 42 : 68;
+    return 42;
+  }
   function fkCap(site, room, recs) {
     if (!st.fk) return 0;
-    if (!recs || !recs.length) return fkPer(site);
-    if (st.fk.resv || isResv(recs) || banOf(recs) !== '1') return 0;
+    var ban = st.fk.tk ? st.fk.ban : '1';
+    if (!recs || !recs.length) return fkPer(site, room, ban);
+    if (st.fk.resv || isResv(recs) || banOf(recs) !== ban) return 0;   // 番手の違う面には足さない（openRecord と同じ）
     var used = recs.reduce(function (t, x) { return t + (Number(x.count) || 0); }, 0);
-    return Math.max(0, fkPer(site) - used);
+    return Math.max(0, fkPer(site, room, ban) - used);
   }
   function fkFirst() { return st.fk.resv ? addDays(today, 1) : today; }
-  function startFk(room, face) {
+  function startFk(room, face, tk) {
     if (st.pick || st.fk || tanaWait() || !curView()) return;
     var pp = L.person();
-    st.fk = { resv: false, sel: [], kinsho: '', date: today, picked: false, total: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null, opIds: {} };
+    st.fk = { resv: false, tk: !!tk, ban: tk ? '2' : '1', sel: [], kinsho: '', date: today, picked: false, total: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null, opIds: {} };
     if (room && face) st.fk.sel.push(st.site + '|' + room + '|' + face);
     document.body.classList.add('fking');
     $('rfoot').classList.remove('fold'); $('rFold').textContent = '▼';
@@ -2167,7 +2199,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   function endFk(fromPop) {
     if (!st.fk) return;
     st.fk = null;
-    document.body.classList.remove('fking', 'fkrv');
+    document.body.classList.remove('fking', 'fkrv', 'fktk');
     $('pband').hidden = true; $('pband').className = 'pband'; $('pband').textContent = '刈り取り・芽かき・空にする面をタップ';
     $('rfoot').hidden = true; $('foot').hidden = st.tab !== 'tana';
     if (fromPop !== true && pickHist) { pickHist = false; skipPop++; history.back(); }
@@ -2205,13 +2237,14 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     list.forEach(function (x) { sites[x.site] = 1; });
     var many = Object.keys(sites).length > 1;
     var cap = list.reduce(function (s, x) { return s + x.cap; }, 0);
-    $('pband').className = 'pband fk' + (f.resv ? ' rv' : '');
-    $('pband').innerHTML = (f.resv ? '袋出し予約の場所を選択中' : '袋出しの場所を選択中（記録）') + '<span class="pbs">' + (list.length ? list.length + '面・空き' + cap + '個' : '面をタップ') + '</span>';
-    document.body.classList.toggle('fkrv', f.resv);
+    $('pband').className = 'pband fk' + (f.tk ? ' tk' : '');
+    $('pband').innerHTML = (f.tk ? 'タンク出しの場所を選択中' : '袋出しの場所を選択中') + '<span class="pbs">' + (list.length ? list.length + '面・空き' + cap + '個' : '面をタップ') + '</span>';
+    document.body.classList.toggle('fktk', f.tk);
     $('rN').textContent = list.length;
     $('rList').textContent = list.map(function (x) { return (many ? SITES[x.site] + ' ' : '') + x.room + ':' + x.face; }).join('・');
     $('rWho').textContent = f.tanto ? '担当：' + f.tanto.surname + 'さん' : '担当を選ぶ';
-    Array.prototype.forEach.call($('rMode').children, function (b) { var on = (b.dataset.m === 'resv') === f.resv; b.classList.toggle('on', on); b.classList.toggle('rv', on && f.resv); });
+    $('rBanSel').hidden = !f.tk; $('rKin').hidden = f.tk;   // 菌床（月夜野／栄）は1番の袋出しだけ（openRecord と同じ）
+    Array.prototype.forEach.call($('rBanSel').children, function (b) { var on = b.dataset.b === f.ban; b.classList.toggle('on', on); b.classList.toggle('tk', on); });
     Array.prototype.forEach.call($('rKin').children, function (b) { b.classList.toggle('on', b.dataset.k === f.kinsho); });
     var first = $('rDates').querySelector('[data-m="first"]'), lb = $('rDates').querySelector('[data-m="pick"]'), pk = $('rPick');
     first.className = f.picked ? '' : 'on';
@@ -2241,10 +2274,10 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     this.textContent = on ? '▲' : '▼'; this.setAttribute('aria-label', on ? 'パネルをひらく' : 'パネルをたたむ');
     fitTana();
   };
-  $('rMode').onclick = function (e) {
-    var b = e.target.closest('button'), f = st.fk; if (!b || !f || (b.dataset.m === 'resv') === f.resv) return;
-    f.resv = b.dataset.m === 'resv'; f.date = fkFirst(); f.picked = false; f.total = null;
-    renderTana(); drawFk();   // 予約は空の面だけ（空きが残る面の印を描き直す）
+  $('rBanSel').onclick = function (e) {
+    var b = e.target.closest('button'), f = st.fk; if (!b || !f || !f.tk || b.dataset.b === f.ban) return;
+    f.ban = b.dataset.b; f.total = null;
+    renderTana(); drawFk();   // 1面の個数・足せる面が番手で変わる（番手の違う面は外れる）
   };
   $('rKin').onclick = function (e) { var b = e.target.closest('button'); if (b && st.fk) { st.fk.kinsho = b.dataset.k; drawFk(); } };
   $('rDates').querySelector('[data-m="first"]').onclick = function () { if (st.fk) { st.fk.date = fkFirst(); st.fk.picked = false; drawFk(); } };
@@ -2257,14 +2290,6 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   $('rTot').addEventListener('input', function () { if (!st.fk) return; var v = C.readNum(this.value); st.fk.total = v === null ? NaN : v; drawFk(); });
   $('rTot').addEventListener('focus', function () { try { this.select(); } catch (er) { /* 無視 */ } });
   $('rStop').onclick = function () { endFk(); };
-  // 休養・2番・3番は今の画面。選ぶ状態で足した履歴をそのまま番手の画面の履歴に使う（戻してから足し直すと、戻るが2回になってページから出てしまう）
-  $('rBan').onclick = function () {
-    var v = curView(), keep = pickHist;
-    pickHist = false; endFk(true);
-    if (keep && !histOn) histOn = true;
-    if (v) openRecord(v.room, []);
-    else if (keep) { histOn = false; skipPop++; history.back(); }
-  };
   $('rWho').onclick = function () {
     if (!st.fk) return;
     var fresh = L.refreshEmployees(); fresh.catch(function () { /* 控えで選ぶ */ });
@@ -2281,9 +2306,9 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     });
     var ops = order.map(function (k) {
       var g = by[k], fs = g.faces.map(function (x) { return x.face; });
-      var q = { opId: newId(), site: g.site, room: g.room, date: f.date, faces: g.faces }, extra = { label: g.room + ' ' + fs.join('・') + (f.resv ? ' の予約' : ' の袋出し') };
-      if (f.resv) q.reserve = true;
-      if (f.kinsho) q.kinsho = f.kinsho;
+      var q = { opId: newId(), site: g.site, room: g.room, date: f.date, faces: g.faces }, extra = { label: g.room + ' ' + fs.join('・') + (f.tk ? ' のタンク出し' : ' の袋出し') };
+      if (f.tk) q.ban = f.ban;   // openRecord と同じ（休養・2番・3番。菌床は送らない）
+      else if (f.kinsho) q.kinsho = f.kinsho;
       if (t && (!pp || t.id !== pp.id)) { q.tanto = t.id; extra.who = t.surname; }
       return mkOp(g.site, g.room, 'tana.add', q, fs, extra);
     });
