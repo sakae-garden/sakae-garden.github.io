@@ -155,25 +155,25 @@ details.dt summary{padding:10px var(--pad-card);font-size:14px;color:var(--sub);
         s.flags.slice(0, 5).map(function (f) { return esc(md(f.date)) + '：' + esc(f.text); }).join('<br>') +
         (s.flags.length > 5 ? '<br>ほか ' + (s.flags.length - 5) + '件' : '') + '</div>';
     }
-    if (s.ignored4) h += '<div class="note">浸水（4番用・例外）の記録 ' + s.ignored4 + '件は、在庫に数えていません（4番は扱わない）。</div>';
+    if (s.ignored4) h += '<div class="note">浸水（4番用・例外）の記録 ' + s.ignored4 + '件は、3番のまま数えています（4番は3番に含める）。</div>';
+    if (s.tanaCleared) h += '<div class="note">袋出し管理で3番・4番の面を空にした ' + fmt(s.tanaCleared) + '床を3番から減らしました。</div>';
     var rows1 = s.ichiban.byDate.map(function (x) { return '<tr><td>' + esc(md(x.date)) + '</td><td class="num">' + fmt(x.count) + '</td><td>' + esc(md(x.toKyuyouOn)) + '</td></tr>'; }).join('');
-    var rows3 = s.sanban.byDate.map(function (x) { return '<tr><td>' + esc(md(x.date)) + '</td><td class="num">' + fmt(x.count) + '</td><td>' + esc(md(x.removeOn)) + '</td></tr>'; }).join('');
+    var rows3 = s.sanban.byDate.map(function (x) { return '<tr><td>' + esc(md(x.date)) + '</td><td class="num">' + fmt(x.count) + '</td></tr>'; }).join('');
     h += '<details class="dt"><summary>1番・3番の日付ごと</summary>' +
       '<table class="tbl"><tr><th>1番（袋出し日）</th><th>床</th><th>休養へ</th></tr>' + (rows1 || '<tr><td colspan="3">なし</td></tr>') + '</table>' +
-      '<table class="tbl"><tr><th>3番（浸水日）</th><th>床</th><th>消える日</th></tr>' + (rows3 || '<tr><td colspan="3">なし</td></tr>') + '</table>' +
-      '<div class="note">1番は袋出しの ' + params.restDays + '日後の朝に休養中へ、3番は浸水の ' + params.sanDays + '日後の朝に在庫から消えます（廃棄扱い）。</div></details>';
+      '<table class="tbl"><tr><th>3番（浸水日）</th><th>床</th></tr>' + (rows3 || '<tr><td colspan="2">なし</td></tr>') + '</table>' +
+      '<div class="note">1番は袋出しの ' + params.restDays + '日後の朝に休養中へ移ります。3番は日数では消えません。袋出し管理で3番・4番の面を［空にする］と、その数だけ減ります。</div></details>';
     return h + '</div>';
   }
   function projHtml(r) {
     if (!r.projection || !r.projection.length) return '<div class="empty">—</div>';
     var sites = r.sites;
-    var h = '<table class="tbl proj"><tr><th>日</th>' + sites.map(function (s) { return '<th colspan="2">' + esc(shortName(s.name)) + '</th>'; }).join('') + '</tr>' +
-      '<tr><th></th>' + sites.map(function () { return '<th>1番→休養</th><th>3番が消える</th>'; }).join('') + '</tr>';
+    var h = '<table class="tbl proj"><tr><th>日</th>' + sites.map(function (s) { return '<th>' + esc(shortName(s.name)) + '</th>'; }).join('') + '</tr>' +
+      '<tr><th></th>' + sites.map(function () { return '<th>1番→休養</th>'; }).join('') + '</tr>';
     r.projection.forEach(function (p) {
       h += '<tr><td>' + esc(md(p.date)) + '（' + wd(p.date) + '）</td>' + sites.map(function (s) {
         var x = p.sites[s.id] || {};
-        return '<td class="num' + (x.toKyuyou ? ' hit' : '') + '">' + (x.toKyuyou ? fmt(x.toKyuyou) : '—') + '</td>' +
-               '<td class="num' + (x.removed ? ' hit' : '') + '">' + (x.removed ? fmt(x.removed) : '—') + '</td>';
+        return '<td class="num' + (x.toKyuyou ? ' hit' : '') + '">' + (x.toKyuyou ? fmt(x.toKyuyou) : '—') + '</td>';
       }).join('') + '</tr>';
     });
     var lastP = r.projection[r.projection.length - 1];
