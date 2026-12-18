@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-33">
+<meta name="sg-build" content="fukuro-20261218-34">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -492,15 +492,38 @@ body.fking .f .pkx::after{background:#15803d}
 body.fking.fkrv .f .pkx{box-shadow:inset 0 0 0 4px #6d28d9,inset 0 0 0 5px #fff}
 body.fking.fkrv .f .pkx::after{background:#6d28d9}
 .f .fka{position:absolute;left:1px;right:1px;bottom:1px;z-index:4;pointer-events:none;font-style:normal;font-size:10px;font-weight:700;line-height:12px;text-align:center;border-radius:3px;background:rgba(255,255,255,.9);color:#15803d;white-space:nowrap;overflow:hidden}
-#rfoot .pills{gap:6px;margin-top:6px}
-#rfoot .pills button{height:36px;font-size:14px;border-radius:18px;background:#fff}
 #rfoot .pills.fkm .on{border-color:#15803d;background:#dcfce7;color:#14532d}
 #rfoot .pills.fkm .on.rv{border-color:#6d28d9;background:#ede9fe;color:#4c1d95}
-#rfoot .rtot{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px}
-#rfoot .rtot input{width:64px;height:34px;font-size:17px;text-align:right;border:1.5px solid #ccc;border-radius:8px;padding:0 6px;box-sizing:border-box}
-#rfoot .rtot small{flex:1;min-width:0;color:#555;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#rfoot .rban{flex:0 0 auto;font-size:12px;color:#1f6fd1;text-decoration:underline;padding:0;background:none}
-#rfoot .err{margin:4px 0 0;font-size:13px}
+#rfoot .rtot{display:flex;align-items:center;gap:4px;font-size:13px}
+#rfoot .rtot input{width:58px;height:34px;font-size:17px;text-align:right;border:1.5px solid #ccc;border-radius:8px;padding:0 5px;box-sizing:border-box}
+#rfoot .rban{font-size:11px;color:#1f6fd1;text-decoration:underline;padding:0;background:none;text-align:left;white-space:nowrap}
+#rfoot .err{margin:3px 0 0;font-size:13px}
+#rfoot .err:empty{display:none}
+/* 2026-12-18（指示 1055）：袋出しの場所のパネルを低く（3行・約160px）。
+   1行目＝済み/予約・月夜野/栄、2行目＝日付・合計、3行目＝担当と番手（小さく）・やめる・記録する。上の端の ▼ で1行にたたむ */
+#rfoot{padding-top:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#rfoot .rcap{flex:0 1 auto;min-width:0;color:#555;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+#rfoot .rr{display:flex;gap:6px;align-items:center;margin-top:5px}
+#rfoot .rr .pills{gap:4px;min-width:0}
+#rfoot .rr .pills button{height:34px;font-size:13px;border-radius:17px;background:#fff;padding:0 4px;white-space:nowrap;min-width:0;overflow:hidden}
+#rfoot #rMode{flex:1.25}
+#rfoot #rKin{flex:1}
+#rfoot #rDates{flex:1}
+#rfoot .rtot{flex:0 0 auto}
+#rfoot .two{margin-top:6px;align-items:center;gap:6px}
+#rfoot .two .btn,#rfoot .two .wbtn{height:40px;font-size:15px}
+#rfoot .two #rStop{flex:0 0 64px}
+#rfoot .two #rGo{flex:0 0 104px}
+#rfoot .rsub{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#rfoot .rsub .who{padding:0;background:none;color:#1f6fd1;text-decoration:underline;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#rfoot .rmini{display:none;flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rfoot .rmini b{font-size:17px}
+.rfold{position:absolute;top:-20px;left:50%;transform:translateX(-50%);width:64px;height:20px;padding:0;border-radius:10px 10px 0 0;background:#fff;color:#555;font-size:12px;line-height:20px;box-shadow:0 -3px 6px rgba(0,0,0,.12)}
+#rfoot.fold .pn,#rfoot.fold .rr,#rfoot.fold .err,#rfoot.fold .rsub,#rfoot.fold #rStop{display:none}
+#rfoot.fold .rmini{display:block}
+#rfoot.fold .two{margin-top:0}
+/* 選択中は棚の図（部屋のタブ・図・横送り）をまとめて縮めて、下のパネルに隠れないようにする（倍率は JS の fitTana） */
+.tzoom{transform-origin:50% 0}
 </style>
 </head>
 <body>
@@ -520,9 +543,11 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   <div class="mkb" id="mkBand" hidden></div>
   <div class="sumr"><div class="sum" id="tanaSum"></div><div class="vseg" id="vSeg"><button type="button" data-v="n">全体</button><button type="button" data-v="mk">芽かき</button></div></div>
   <div class="msg" id="tanaMsg"></div>
+  <div class="tzoom" id="tzoom">
   <div class="seg" id="roomSeg"></div>
   <div class="pwrap"><div class="pager" id="pager"></div><div class="loading" id="tanaLoad" hidden>読み込み中…</div></div>
   <div class="pg" id="pg"></div>
+  </div>
   <div class="tleg" id="tleg"></div>
   <div class="kleg" id="kleg"></div>
   <div class="spacer"></div>
@@ -545,13 +570,12 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
   <div class="two"><button type="button" class="wbtn" id="pStop">やめる</button><button type="button" class="wbtn pclr" id="pClr" disabled>空にする</button><button type="button" class="btn" id="pGo" disabled>記録する</button></div>
 </div>
 <div class="pfoot" id="rfoot" hidden>
-  <div class="pn"><span>選んだ面 <b id="rN">0</b>面</span><span class="fl" id="rList"></span><button type="button" class="who" id="rWho"></button></div>
-  <div class="pills fkm" id="rMode"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">袋出し予約</button></div>
-  <div class="pills" id="rKin"><button type="button" data-k="">月夜野（完熟）</button><button type="button" data-k="栄">栄（自社培養）</button></div>
-  <div class="pills" id="rDates"><button type="button" data-m="first"></button><span class="dpick"><button type="button" data-m="pick" tabindex="-1"></button><input type="date" id="rPick" aria-label="日付を選ぶ"></span></div>
-  <div class="rtot"><span>合計</span><input type="text" inputmode="numeric" autocomplete="off" id="rTot">個<small id="rCap"></small><button type="button" class="rban" id="rBan">番手を選んで記録</button></div>
+  <button type="button" class="rfold" id="rFold" aria-label="パネルをたたむ">▼</button>
+  <div class="pn"><span>選んだ面 <b id="rN">0</b>面</span><span class="fl" id="rList"></span><small class="rcap" id="rCap"></small></div>
+  <div class="rr"><div class="pills fkm" id="rMode"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">予約</button></div><div class="pills" id="rKin"><button type="button" data-k="">月夜野</button><button type="button" data-k="栄">栄</button></div></div>
+  <div class="rr"><div class="pills" id="rDates"><button type="button" data-m="first"></button><span class="dpick"><button type="button" data-m="pick" tabindex="-1"></button><input type="date" id="rPick" aria-label="日付を選ぶ"></span></div><div class="rtot"><span>合計</span><input type="text" inputmode="numeric" autocomplete="off" id="rTot">個</div></div>
   <div class="err" id="rErr"></div>
-  <div class="two"><button type="button" class="wbtn" id="rStop">やめる</button><button type="button" class="btn" id="rGo" disabled>記録する</button></div>
+  <div class="two"><span class="rmini" id="rMini"></span><span class="rsub"><button type="button" class="who" id="rWho"></button><button type="button" class="rban" id="rBan">番手を選んで記録</button></span><button type="button" class="wbtn" id="rStop">やめる</button><button type="button" class="btn" id="rGo" disabled>記録する</button></div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
 
@@ -1117,7 +1141,31 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     }).join('');
     pager.scrollLeft = st.view * pager.clientWidth;
     viewChanged(true);
+    fitTana();
   }
+  /**
+   * 2026-12-18（指示 1055）：選択中（袋出しの場所・選んで記録）は、棚の図（部屋のタブ・図・横送り）をまとめて縮めて、下のパネルの上に収める（0.5倍まで。
+   * それでも入らないときだけスクロール）。横は中央。縮めた分は margin-bottom で詰め、部屋のタブを画面の上（タブの下）へ送る。
+   * 縮めるのは transform だけ（面の大きさ・並びは変えない＝タップは縮めた面にそのまま当たる）。選択をやめたら元に戻す
+   */
+  var tzKey = '';
+  function fitTana() {
+    var w = $('tzoom'), pn = $('p_tana'), sp = pn.querySelector('.spacer'), fo = st.fk ? $('rfoot') : st.pick ? $('pfoot') : null;
+    if (!fo || fo.hidden || pn.hidden) {
+      if (tzKey) { w.style.transform = ''; w.style.marginBottom = ''; sp.style.height = ''; tzKey = ''; }
+      return;
+    }
+    var pr = pn.getBoundingClientRect(), fh = fo.offsetHeight + (st.fk ? 20 : 0) + 6;   // 20＝たたむ ▼ のつまみ
+    var avail = pr.bottom - pr.top - fh, H = w.offsetHeight;
+    if (!H || avail <= 0) return;
+    var s = Math.max(0.5, Math.min(1, Math.floor(avail / H * 1000) / 1000));
+    w.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+    w.style.marginBottom = s < 1 ? -Math.ceil(H * (1 - s)) + 'px' : '';
+    sp.style.height = Math.ceil(Math.max(fh, avail)) + 'px';
+    var k = [s, Math.round(avail), H, st.site].join('|');
+    if (k !== tzKey) { tzKey = k; pn.scrollTop = w.offsetTop; }
+  }
+  window.addEventListener('resize', function () { if (st.fk || st.pick) fitTana(); });
   // 2026-12-16：部屋の色（左＝青・真ん中＝黄・右＝緑。名前で決まらない部屋は並び順）と、図の中の見出し「左の部屋 A〜D（1/2）」
   function roomCls(d, name) {
     var m = { '左': 0, '真ん中': 1, '中': 1, '右': 2 }, k = String(name).replace(/の?部屋$/, '');
@@ -2079,6 +2127,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     st.fk = { resv: false, sel: [], kinsho: '', date: today, picked: false, total: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null, opIds: {} };
     if (room && face) st.fk.sel.push(st.site + '|' + room + '|' + face);
     document.body.classList.add('fking');
+    $('rfoot').classList.remove('fold'); $('rFold').textContent = '▼';
     $('pband').hidden = false; $('foot').hidden = true; $('rfoot').hidden = false;
     if (!pickHist) { try { history.pushState({ sgPick: 1 }, ''); pickHist = true; } catch (e) { /* 戻るでやめられないだけ */ } }
     placeToast(); renderTana(); drawFk();
@@ -2129,7 +2178,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     document.body.classList.toggle('fkrv', f.resv);
     $('rN').textContent = list.length;
     $('rList').textContent = list.map(function (x) { return (many ? SITES[x.site] + ' ' : '') + x.room + ':' + x.face; }).join('・');
-    $('rWho').textContent = f.tanto ? '担当：' + f.tanto.surname + 'さん（変える）' : '担当を選ぶ';
+    $('rWho').textContent = f.tanto ? '担当：' + f.tanto.surname + 'さん' : '担当を選ぶ';
     Array.prototype.forEach.call($('rMode').children, function (b) { var on = (b.dataset.m === 'resv') === f.resv; b.classList.toggle('on', on); b.classList.toggle('rv', on && f.resv); });
     Array.prototype.forEach.call($('rKin').children, function (b) { b.classList.toggle('on', b.dataset.k === f.kinsho); });
     var first = $('rDates').querySelector('[data-m="first"]'), lb = $('rDates').querySelector('[data-m="pick"]'), pk = $('rPick');
@@ -2151,7 +2200,15 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     $('rErr').textContent = bad;
     $('rGo').textContent = f.resv ? '予約する' : '記録する';
     $('rGo').disabled = !list.length || !!bad;
+    $('rMini').innerHTML = list.length ? '<b>' + list.length + '</b>面・合計<b>' + (total === total ? num(total) : '–') + '</b>個' : '面をタップ';
+    fitTana();
   }
+  // たたむ（1行＝選んだ面の数・合計・記録する）／ひらく。図はたたんだ高さで縮め直す
+  $('rFold').onclick = function () {
+    var on = $('rfoot').classList.toggle('fold');
+    this.textContent = on ? '▲' : '▼'; this.setAttribute('aria-label', on ? 'パネルをひらく' : 'パネルをたたむ');
+    fitTana();
+  };
   $('rMode').onclick = function (e) {
     var b = e.target.closest('button'), f = st.fk; if (!b || !f || (b.dataset.m === 'resv') === f.resv) return;
     f.resv = b.dataset.m === 'resv'; f.date = fkFirst(); f.picked = false; f.total = null;
@@ -2256,6 +2313,7 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
     }).join('') + '</div>';
     $('pGo').disabled = !p.sel.length || p.mekaki == null && p.pct == null || !!dg && !dg.some(function (x) { return x.on; });
     $('pClr').disabled = !p.sel.length;
+    fitTana();
   }
   /**
    * 2026-12-17：選んだ面の袋出し日（＋月夜野／栄）。選んだ面に混ざった面（袋出し日が2つ以上）があるときだけ返す（無ければ null＝今までどおり）。
