@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-36">
+<meta name="sg-build" content="fukuro-20261218-37">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -160,7 +160,7 @@ table.cal{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;table-l
 .tleg .old{display:inline-block;width:9px;height:9px;border-radius:50%;background:#222;margin-right:3px;vertical-align:1px}
 /* 直し16：番手の札 */
 .bn{position:absolute;top:2px;left:2px;z-index:2;font-size:10px;font-weight:700;font-style:normal;color:#fff;border-radius:4px;padding:0 4px;line-height:15px;white-space:nowrap}
-.bn.k{background:#6b7280}.bn.n2{background:#1e3a8a}.bn.n3{background:#7e22ce}
+.bn.k{background:#6b7280}.bn.n2{background:#1e3a8a}.bn.n3{background:#7e22ce}.bn.n4{background:#0f766e}
 .f.hb{padding-top:16px}
 .sheet [hidden]{display:none!important}
 .tleg i.bn{position:static;display:inline-block;width:auto;height:auto;margin-right:3px;font-size:11px;vertical-align:1px}
@@ -508,12 +508,13 @@ body.fking.fkrv .f .pkx::after{background:#6d28d9}
 #rfoot .rr .pills button{height:34px;font-size:13px;border-radius:17px;background:#fff;padding:0 4px;white-space:nowrap;min-width:0;overflow:hidden}
 #rfoot #rBanSel{flex:1}
 #rfoot .rr .pills[hidden]{display:none}
-/* 2026-12-18（指示 1125）：タンク出しの場所を選ぶ状態は青（袋出しの緑と見分ける）。番手（2番・3番・休養）を1行目で選ぶ */
+/* 2026-12-18（指示 1125）：タンク出しの場所を選ぶ状態は青（袋出しの緑と見分ける）。番手を1行目で選ぶ（指示 1155：2番・3番・4番。初期値なし） */
 .pband.fk.tk{background:#dbeafe;color:#1e3a8a;border-bottom-color:#93c5fd}
 body.fking.fktk .f .pkx{box-shadow:inset 0 0 0 4px #1d4ed8,inset 0 0 0 5px #fff}
 body.fking.fktk .f .pkx::after{background:#1d4ed8}
 body.fking.fktk .f .fka{color:#1d4ed8}
 #rfoot .pills.fkm .on.tk{border-color:#1d4ed8;background:#dbeafe;color:#1e3a8a}
+#rfoot .pills.fkm.need button{border:1.5px dashed #1d4ed8;color:#1e3a8a}   /* 指示 1155：番手を選ぶ前 */
 /* 空の面のメニュー（袋出し・タンク出し） */
 .emn{display:flex;gap:10px;margin:4px 0 6px}
 .emn button{flex:1;height:58px;border-radius:12px;font-size:17px;font-weight:700;border:1.5px solid #15803d;background:#dcfce7;color:#14532d}
@@ -615,7 +616,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
 <div class="pfoot" id="rfoot" hidden>
   <button type="button" class="rfold" id="rFold" aria-label="パネルをたたむ">▼</button>
   <div class="pn"><span>選んだ面 <b id="rN">0</b>面</span><span class="fl" id="rList"></span><small class="rcap" id="rCap"></small></div>
-  <div class="rr"><div class="pills fkm" id="rBanSel" hidden><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="休">休養</button></div><div class="pills" id="rKin"><button type="button" data-k="">月夜野</button><button type="button" data-k="栄">栄</button></div></div>
+  <div class="rr"><div class="pills fkm" id="rBanSel" hidden><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div><div class="pills" id="rKin"><button type="button" data-k="">月夜野</button><button type="button" data-k="栄">栄</button></div></div>
   <div class="rr"><div class="pills" id="rDates"><button type="button" data-m="first"></button><span class="dpick"><button type="button" data-m="pick" tabindex="-1"></button><input type="date" id="rPick" aria-label="日付を選ぶ"></span></div><div class="rtot"><span>合計</span><input type="text" inputmode="numeric" autocomplete="off" id="rTot">個</div></div>
   <div class="err" id="rErr"></div>
   <div class="two"><span class="rmini" id="rMini"></span><span class="rsub"><button type="button" class="who" id="rWho"></button></span><button type="button" class="wbtn" id="rStop">やめる</button><button type="button" class="btn" id="rGo" disabled>記録する</button></div>
@@ -1014,7 +1015,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
   function isSakae(recs) { return (recs || []).some(function (x) { return x.kinsho === SAKAE; }); }
   var SK = '<i class="sk">栄</i>';
   /** 直し16：番手（記録の ban。無ければ1番）。面の札は一番古い記録の番手 */
-  var BAN = { '休': ['k', '休'], '2': ['n2', '2番'], '3': ['n3', '3番'] };
+  var BAN = { '休': ['k', '休'], '2': ['n2', '2番'], '3': ['n3', '3番'], '4': ['n4', '4番'] };   // 4番は指示 20261218-1155
   function banOf(recs) { var x = (recs || []).filter(function (r) { return !r.reserve; })[0]; return x && BAN[x.ban] ? x.ban : '1'; }
   // 直し22：「番」は .bt に分け、芽かきの三角がある面では隠す（凡例の札はそのまま）
   function banHtml(b) { return BAN[b] ? '<i class="bn ' + BAN[b][0] + '">' + BAN[b][1].replace('番', '<span class="bt">番</span>') + '</i>' : ''; }
@@ -1257,7 +1258,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
       (anyResv ? '<span><i style="background:#d9443f"></i>予約</span>' : '') +
       (anySk ? '<span><i class="ksw" style="background:#fff"></i>斜線＝栄（自社培養）</span>' : '') +
       (anyOld ? '<span><span class="old"></span>' + OLD_DAYS + '日超</span>' : '') +
-      (Object.keys(bans).length ? ['休', '2', '3'].filter(function (b) { return bans[b]; }).map(function (b) { return '<span>' + banHtml(b) + (b === '休' ? '休養' : '') + '</span>'; }).join('') + '<span style="color:#777">札なし＝1番</span>' : '');
+      (Object.keys(bans).length ? ['休', '2', '3', '4'].filter(function (b) { return bans[b]; }).map(function (b) { return '<span>' + banHtml(b) + (b === '休' ? '休養' : '') + '</span>'; }).join('') + '<span style="color:#777">札なし＝1番</span>' : '');
     // 直し12：進み具合の記録がある部屋だけ凡例を出す
     // 直し14：「まだ・0%」だけの面は何も出さないので、凡例も出さない
     var anyProg = d.faces.some(function (x) { return x.room === v.room.room && !x.reserve && x.progress && (Number(x.progress.pct) > 0 || x.progress.mekaki); });
@@ -1833,7 +1834,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     var d = tanaOf(st.site), site = st.site, base = (d && d.today) || today;
     var hasRec = recs.some(function (x) { return !x.reserve; }), ban0 = banOf(recs), ban = ban0;   // 直し17：面の番手を直す（棚卸し用）
     var sh = sheet(esc(siteRoom(room)) + '　' + esc(name), whoHtml(progOf(recs)) +
-      (hasRec ? '<h3>番手</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button></div>' : '') +
+      (hasRec ? '<h3>番手</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' : '') +
       '<div style="margin-top:4px">' + recs.map(function (x, i) {
         return '<div class="erow" data-i="' + i + '"><div class="eh"><span><i' + (x.kinsho === SAKAE ? ' class="ksw"' : '') + ' style="background:' + colorOf(x.date) + '"></i>並べた日' + (x.kinsho === SAKAE ? SK : '') + '</span><span class="who">' + esc(x.surname || '') + '</span></div>' +
           '<div class="ein"><span class="dpick"><button type="button" class="dbox" tabindex="-1" data-el="dl">' + md(x.date) + '</button>' +
@@ -1996,7 +1997,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     (preset || []).forEach(function (f) { if (canPick(f) && rec.order.indexOf(f) < 0) rec.order.push(f); });
     var sh = sheet('',
       // 直し16：番手（一番上）。1面の個数は番手で決まる（選ぶ欄はなくした）
-      '<h3>番手</h3><div class="pills" data-el="ban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button></div>' +
+      '<h3>番手</h3><div class="pills" data-el="ban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' +
       '<div class="banrow" data-el="per"></div>' +
       '<div class="pills" data-el="mode" style="margin-top:12px"><button type="button" data-m="done">袋出し済み</button><button type="button" data-m="resv">袋出し予約</button></div>' +
       '<h3 data-el="kh">① 菌床</h3><div class="pills" data-el="kin"><button type="button" data-k="">月夜野（完熟）</button><button type="button" data-k="栄">栄（自社培養）</button></div>' +
@@ -2170,7 +2171,8 @@ body.fking.fktk .f .fka{color:#1d4ed8}
    * 下のパネル（#rfoot）で 記録／予約・菌床・日・合計 → 拠点・部屋ごとに tana.add を1件ずつ順番待ちで送る（GAS は今までどおり部屋ごと）。
    * 担当は tana.add の tanto（端末の人と違うときだけ送る）。休養・2番・3番は「番手を選んで記録」で今の画面（openRecord）へ
    */
-  // 指示 1125：タンク出し（st.fk.tk）＝休養・2番・3番を置く（今の記録の画面 openRecord の番手と同じ tana.add ban）。袋出し予約は新しく作らない（resv は常に false）
+  // 指示 1125：タンク出し（st.fk.tk）＝浸水したあとの菌床を棚に置く（今の記録の画面 openRecord の番手と同じ tana.add ban）。袋出し予約は新しく作らない（resv は常に false）
+  // 指示 1155：番手は 2番・3番・4番（休養は入れない＝置いてある面の「直す」の番手で今どおり）。初期値なし（ban ''）で、選ぶまで記録できない。選ぶ前は空の面だけ選べる（1面の個数は2番以降と同じ）
   function fkPer(site, room, ban) {   // 番手で決まる1面の個数（perFor と同じ）
     if (site === 'shinrin') return ban === '1' ? 36 : 42;
     if (room === '真ん中') return ban === '1' ? 42 : 68;
@@ -2179,7 +2181,8 @@ body.fking.fktk .f .fka{color:#1d4ed8}
   function fkCap(site, room, recs) {
     if (!st.fk) return 0;
     var ban = st.fk.tk ? st.fk.ban : '1';
-    if (!recs || !recs.length) return fkPer(site, room, ban);
+    if (!recs || !recs.length) return fkPer(site, room, ban || '2');   // 番手を選ぶ前（''）は2番以降の個数
+    if (!ban) return 0;   // 番手を選ぶまでは置いてある面に足さない
     if (st.fk.resv || isResv(recs) || banOf(recs) !== ban) return 0;   // 番手の違う面には足さない（openRecord と同じ）
     var used = recs.reduce(function (t, x) { return t + (Number(x.count) || 0); }, 0);
     return Math.max(0, fkPer(site, room, ban) - used);
@@ -2188,7 +2191,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
   function startFk(room, face, tk) {
     if (st.pick || st.fk || tanaWait() || !curView()) return;
     var pp = L.person();
-    st.fk = { resv: false, tk: !!tk, ban: tk ? '2' : '1', sel: [], kinsho: '', date: today, picked: false, total: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null, opIds: {} };
+    st.fk = { resv: false, tk: !!tk, ban: tk ? '' : '1', sel: [], kinsho: '', date: today, picked: false, total: null, tanto: pp ? { id: pp.id, surname: pp.surname } : null, opIds: {} };
     if (room && face) st.fk.sel.push(st.site + '|' + room + '|' + face);
     document.body.classList.add('fking');
     $('rfoot').classList.remove('fold'); $('rFold').textContent = '▼';
@@ -2254,8 +2257,10 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     pk.min = f.resv ? today : addDays(today, -120); pk.max = f.resv ? addDays(today, 60) : today; pk.value = f.date;
     if (document.activeElement !== $('rTot')) $('rTot').value = list.length ? String(total) : '';
     var b = f.kinsho === SAKAE ? baiOf(list.length ? list[0].site : st.site) : null;
-    $('rCap').textContent = !list.length ? '面をタップして選ぶ' : '空き' + cap + '個' + (f.kinsho === SAKAE && b ? '・培養舎の残り' + num(b.total) + '個' : '');
-    if (list.length) {
+    var needBan = f.tk && !f.ban;   // 指示 1155：番手を選ぶまで記録できない（知らせはエラーの行に出さず1行目の小さな字に＝パネルの高さを変えない）
+    $('rBanSel').classList.toggle('need', needBan);
+    $('rCap').textContent = needBan ? '番手を選ぶ' : !list.length ? '面をタップして選ぶ' : '空き' + cap + '個' + (f.kinsho === SAKAE && b ? '・培養舎の残り' + num(b.total) + '個' : '');
+    if (list.length && !needBan) {
       if (!(total >= 1) || total !== Math.floor(total)) bad = '合計は個数（整数）で入れてください';
       else if (cnt.some(function (n) { return n < 1; })) bad = '合計が面の数より少なすぎます';
       else if (cnt.some(function (n) { return n > 200; })) bad = '1面に200個より多くは入れられません';
@@ -2264,8 +2269,8 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     }
     $('rErr').textContent = bad;
     $('rGo').textContent = f.resv ? '予約する' : '記録する';
-    $('rGo').disabled = !list.length || !!bad;
-    $('rMini').innerHTML = list.length ? '<b>' + list.length + '</b>面・合計<b>' + (total === total ? num(total) : '–') + '</b>個' : '面をタップ';
+    $('rGo').disabled = !list.length || !!bad || needBan;
+    $('rMini').innerHTML = needBan ? '番手を選ぶ' : list.length ? '<b>' + list.length + '</b>面・合計<b>' + (total === total ? num(total) : '–') + '</b>個' : '面をタップ';
     fitTana();
   }
   // たたむ（1行＝選んだ面の数・合計・記録する）／ひらく。図はたたんだ高さで縮め直す
@@ -2307,7 +2312,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     var ops = order.map(function (k) {
       var g = by[k], fs = g.faces.map(function (x) { return x.face; });
       var q = { opId: newId(), site: g.site, room: g.room, date: f.date, faces: g.faces }, extra = { label: g.room + ' ' + fs.join('・') + (f.tk ? ' のタンク出し' : ' の袋出し') };
-      if (f.tk) q.ban = f.ban;   // openRecord と同じ（休養・2番・3番。菌床は送らない）
+      if (f.tk) q.ban = f.ban;   // openRecord と同じ（2番・3番・4番。菌床は送らない）
       else if (f.kinsho) q.kinsho = f.kinsho;
       if (t && (!pp || t.id !== pp.id)) { q.tanto = t.id; extra.who = t.surname; }
       return mkOp(g.site, g.room, 'tana.add', q, fs, extra);
