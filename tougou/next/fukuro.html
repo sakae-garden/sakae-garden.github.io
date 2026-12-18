@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-39">
+<meta name="sg-build" content="fukuro-20261218-40">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -1620,7 +1620,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
         if (faces.some(here)) return faces;
         return faces.concat((o.recs || []).map(function (x) { return Object.assign({}, x, { room: o.room }); }));
       case 'tana.void': return faces.filter(function (x) { return x.id !== p.id; });
-      case 'tana.edit': return faces.map(function (x) { if (x.id !== p.id) return x; var y = Object.assign({}, x, { date: p.date, count: p.count }); if ('ban' in p) { if (p.ban) y.ban = p.ban; else delete y.ban; } return y; });   // 直し17：ban も
+      case 'tana.edit': return faces.map(function (x) { if (x.id !== p.id) return x; var y = Object.assign({}, x, { date: p.date, count: p.count }); if ('ban' in p) { if (p.ban) y.ban = p.ban; else delete y.ban; } if ('kinsho' in p) { if (p.kinsho === SAKAE) y.kinsho = SAKAE; else delete y.kinsho; } return y; });   // 直し17：ban も・指示 1345：kinsho も
       case 'tana.cancel': return faces.filter(function (x) { return !(here(x) && x.reserve); });
       case 'tana.done': return faces.map(function (x) {
         if (!(here(x) && x.reserve)) return x;
@@ -1845,8 +1845,12 @@ body.fking.fktk .f .fka{color:#1d4ed8}
       }).join('') + '<div class="rec"><span>合計</span><b data-el="sum"></b></div></div>' +
       '<div class="err" data-el="err" style="margin-top:8px"></div>' +
       '<button type="button" class="btn" data-el="save" style="margin-top:8px">保存する</button>' +
-      '<div class="two"><button type="button" class="wbtn del" data-el="clear">空にする</button><button type="button" class="wbtn" data-el="add">追加</button></div>');
+      '<div class="two"><button type="button" class="wbtn del" data-el="clear">空にする</button><button type="button" class="wbtn" data-el="add">追加</button></div>' +
+      // 指示 20261218-1345：間違えて休養・2番などで付けた面を、空にせずに1番に直す（今1番の面には出さない）
+      (hasRec && ban0 !== '1' ? '<button type="button" data-el="to1" style="display:block;margin:14px auto 2px;background:none;border:0;color:#666;font-size:13px;text-decoration:underline;padding:6px">1番に直す（間違えたとき）</button>' : ''));
     var rows = Array.prototype.slice.call(sh.el.querySelectorAll('.erow'));
+    var to1 = sh.q('[data-el="to1"]');
+    if (to1) to1.onclick = function () { sh.close(); openTo1(room, name, recs); };
     function val(i) {
       var r = rows[i];
       return { date: r.querySelector('[data-k="date"]').value, count: C.readNum(r.querySelector('[data-k="count"]').value) };
@@ -1897,6 +1901,61 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     sh.q('[data-el="add"]').onclick = function () { sh.close(); openRecord(room, [name]); };
     sh.q('[data-el="clear"]').onclick = function () { empty(recs, name + ' を空にしました'); };
     draw();
+  }
+
+  /**
+   * 1番に直す（指示 20261218-1345）：面の置いている記録（予約を除く・1番でないもの）を tana.edit ban '' で1番に。
+   * 栄の記録（袋出しで付いた）は培養舎がもう減っているので菌床は送らない（二重に減らさない）。
+   * 栄でない記録（タンク出し）は［月夜野｜栄］を選ばせ、栄なら kinsho: '栄' を送る（GAS が培養舎から減らす。足りなければ断る）。
+   * 5秒の「元に戻す」＝前の何番・菌床に直し直す（まだ送っていなければ順番待ちから外すだけ）
+   */
+  function openTo1(room, name, recs) {
+    var site = st.site;
+    var targets = recs.filter(function (x) { return !x.reserve && BAN[x.ban]; });
+    if (!targets.length) return;
+    var ask = targets.filter(function (x) { return x.kinsho !== SAKAE; }), kin = '';
+    var askN = ask.reduce(function (s, x) { return s + (Number(x.count) || 0); }, 0);
+    var sh = sheet(esc(siteRoom(room)) + '　' + esc(name),
+      '<p style="margin:4px 0;font-size:16px;font-weight:700">この面を1番に直します。培養舎の数は二重に減りません。よろしいですか？</p>' +
+      (ask.length ? '<h3>菌床（' + askN + '個）</h3><div class="pills" data-el="kin"><button type="button" data-b="月夜野">月夜野</button><button type="button" data-b="栄">栄</button></div>' +
+        '<p class="who" style="margin:4px 0">栄なら培養舎から' + askN + '個減ります</p>' : '') +
+      '<div class="err" data-el="err" style="margin-top:8px"></div>' +
+      '<div class="two"><button type="button" class="wbtn" data-el="no">やめる</button><button type="button" class="btn" data-el="yes"' + (ask.length ? ' disabled' : '') + '>1番に直す</button></div>');
+    var kb = sh.q('[data-el="kin"]');
+    if (kb) kb.onclick = function (e) {
+      var b = e.target.closest('button[data-b]'); if (!b) return;
+      kin = b.dataset.b;
+      Array.prototype.forEach.call(kb.children, function (c) { c.classList.toggle('on', c.dataset.b === kin); });
+      sh.q('[data-el="yes"]').disabled = false; sh.q('[data-el="err"]').textContent = '';
+    };
+    sh.q('[data-el="no"]').onclick = function () { sh.close(); };
+    sh.q('[data-el="yes"]').onclick = function () {
+      if (ask.length && !kin) return;
+      var b = baiOf(site);
+      if (kin === SAKAE && b && askN > b.total) { sh.q('[data-el="err"]').textContent = '培養舎の残りが足りません（残り' + num(b.total) + '個）'; return; }
+      var ops = targets.map(function (x) {
+        var p = { id: x.id, date: x.date, count: Number(x.count), ban: '' };
+        if (x.kinsho !== SAKAE) p.kinsho = kin;
+        var o = mkOp(site, room.room, 'tana.edit', p, [name]);
+        if (p.kinsho === SAKAE) o.sakaeN = Number(x.count);
+        return o;
+      });
+      commit(sh, ops, [name], name + ' を1番に直しました', function () {
+        var back = [];
+        ops.forEach(function (o, i) {
+          var j = queue.indexOf(o), x = targets[i];
+          if (j >= 0 && !o.sent && o !== pumping) queue.splice(j, 1);
+          else if (o.done || j >= 0) {
+            var p = { id: x.id, date: x.date, count: Number(x.count), ban: x.ban };
+            if (o.p.kinsho === SAKAE) p.kinsho = '月夜野';   // この直しで付けた栄だけ外す（培養舎に戻る）
+            back.push(mkOp(site, room.room, 'tana.edit', p, [name]));
+          }
+        });
+        saveQ();
+        if (back.length) enqueue(back); else redraw(site);
+        flash([name]); toast('元に戻しました');
+      });
+    };
   }
 
   /** 袋出し予約の面：袋出し済みにする（並べた日＝今日）か、予約をやめる */
@@ -2543,6 +2602,7 @@ body.fking.fktk .f .fka{color:#1d4ed8}
       else if (o.action === 'baiyou.adjust') lot(o.p.lot).count = o.p.count;
       else if (o.action === 'tana.add' && o.p.kinsho === SAKAE && !o.p.reserve && !o.p.keep) take(o.p.faces.reduce(function (s, f) { return s + f.count; }, 0));
       else if (o.action === 'tana.done' && o.sakaeN) take(o.sakaeN);
+      else if (o.action === 'tana.edit' && o.sakaeN) take(o.sakaeN);   // 指示 1345：1番に直すで栄を付けた分
     });
     lots = lots.filter(function (l) { return l.count > 0; });
     return { lots: lots, total: lots.reduce(function (s, l) { return s + l.count; }, 0), upcoming: b.upcoming || [] };
