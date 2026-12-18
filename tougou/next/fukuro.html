@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="sg-build" content="fukuro-20261218-38">
+<meta name="sg-build" content="fukuro-20261218-39">
 <title>袋出し管理 | 栄ガーデン</title>
 <!--
   袋出し管理（指示 20261117-0850。杉さん承認 2026-11-17 08:38）。中の従業員向け。
@@ -1834,7 +1834,8 @@ body.fking.fktk .f .fka{color:#1d4ed8}
     var d = tanaOf(st.site), site = st.site, base = (d && d.today) || today;
     var hasRec = recs.some(function (x) { return !x.reserve; }), ban0 = banOf(recs), ban = ban0;   // 直し17：面の番手を直す（棚卸し用）
     var sh = sheet(esc(siteRoom(room)) + '　' + esc(name), whoHtml(progOf(recs)) +
-      (hasRec ? '<h3>何番？</h3><div class="pills" data-el="fban"><button type="button" data-b="1">1番</button><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' : '') +
+      // 指示 1210：選べるのは 休養・2番・3番・4番（1番は袋出しのときだけ付く）。今1番の面は「今は1番」と出すだけ
+      (hasRec ? '<h3>何番？' + (ban0 === '1' ? '<span class="who" style="margin-left:8px">今は <b>1番</b></span>' : '') + '</h3><div class="pills" data-el="fban"><button type="button" data-b="休">休養</button><button type="button" data-b="2">2番</button><button type="button" data-b="3">3番</button><button type="button" data-b="4">4番</button></div>' : '') +
       '<div style="margin-top:4px">' + recs.map(function (x, i) {
         return '<div class="erow" data-i="' + i + '"><div class="eh"><span><i' + (x.kinsho === SAKAE ? ' class="ksw"' : '') + ' style="background:' + colorOf(x.date) + '"></i>並べた日' + (x.kinsho === SAKAE ? SK : '') + '</span><span class="who">' + esc(x.surname || '') + '</span></div>' +
           '<div class="ein"><span class="dpick"><button type="button" class="dbox" tabindex="-1" data-el="dl">' + md(x.date) + '</button>' +
