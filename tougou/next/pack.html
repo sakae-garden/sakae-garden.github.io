@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261221-14">
+<meta name="sg-build" content="pack-20261221-15">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -330,7 +330,7 @@ window.PK={
     h+='<p>今の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）＝<b>'+f(y.house+y.store)+'</b>袋から、毎日「売れる・出す」を引き「詰める予定」を足した夜の在庫。12/24までは先週の同じ曜日の販売数（＋坂戸千代田の大パック）、12/25からは確定版29。詰める予定を入れて保存すると計算し直します（実績を入れた日は入れなくてよい）。</p><div class="scr"><table class="mt"><tr><th>日</th><th>売れる・出す</th><th>詰める予定</th><th>夜の在庫</th></tr>';
     var pl=st.pl||{};
     if(y.p0===today)h+='<tr><td>'+today+'（今日）</td><td>–</td><td><input inputmode="numeric" style="width:64px" id="yp'+today+'" value="'+((pl[today]&&pl[today][YKK]!=null)?pl[today][YKK]:'')+'"></td><td>'+f(y.house+y.store+((pl[today]&&+pl[today][YKK])||0))+'</td></tr>';
-    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30&&r.d>=y.p0?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+'</td><td class="'+(bad||r.night<0?'ng':'')+'">'+f(r.night)+(bad?' 不足':'')+'</td></tr>';});
+    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30&&r.d>=y.p0?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+'</td><td class="'+(bad||r.night<0?'ng':'')+'">'+f(r.night)+(bad?'<br><small>朝の出荷に'+f(r.out-r.before)+'足りない</small>':'')+'</td></tr>';});
     h+='</table></div>';
     h+='<table class="mt" style="width:100%"><tr><td>今の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）</td><td style="text-align:right"><b>'+f(y.house+y.store)+'</b></td></tr>'+
       '<tr><td>12/24までに売れる見込み（先週の同じ曜日の販売数）</td><td style="text-align:right">−'+f(y.sold)+'</td></tr>'+
