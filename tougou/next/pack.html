@@ -125,9 +125,10 @@ function load(){srv.loaded=false;render();
     api2('getRangeData',{from:ymd(today-7),to:ymd(today-1)})
   ]).then(function(res){
     var g=res[0],h=res[1],z=res[2],g7=res[3];srv.ship={};srv.est={};
-    srv.sold7=null;if(g7&&g7.dates){var so=zero(),nd=0;Object.keys(g7.dates).forEach(function(dt){var st0=g7.dates[dt],any=false;
+    srv.sold7=null;srv.soldBy={};if(g7&&g7.dates){var so=zero(),nd=0;Object.keys(g7.dates).forEach(function(dt){var st0=g7.dates[dt],any=false,dd=zero();
       Object.keys(st0).forEach(function(sn){if(sn.indexOf('ヤオコー')!==0)return;(st0[sn].items||[]).forEach(function(it){
-        if(String(it.label).indexOf('販売数_')!==0)return;var k=keyOf(it.label);if(!k)return;so[k]+=(+it.value||0);any=true;});});if(any)nd++;});
+        if(String(it.label).indexOf('販売数_')!==0)return;var k=keyOf(it.label);if(!k)return;so[k]+=(+it.value||0);dd[k]+=(+it.value||0);any=true;});});
+      if(any){nd++;if(dt.slice(0,7)==='2026-12')srv.soldBy[+dt.slice(8,10)]=dd;}});
       if(nd)srv.sold7={sum:so,days:nd};}
     if(g&&g.dates)Object.keys(g.dates).forEach(function(dt){var day=+dt.slice(8,10);if(dt.slice(0,7)!=='2026-12')return;
       var o={sk:zero(),ot:zero()},any=false;var stores=g.dates[dt];
@@ -168,14 +169,15 @@ function houseBefore(day){
 // 12/24までは直近7日のエスマルシェの販売数の1日平均で売れ、12/25〜31は確定版29の数を出す。袋詰めの予定は杉さんが入れる。
 var YK=['198','398','598'];
 var NEED={'198':{25:620,26:850,27:1090,28:1370,29:1510,30:2330,31:1980},'398':{25:165,26:410,27:475,28:570,29:645,30:885,31:585},'598':{25:20,26:30,27:35,28:55,29:65,30:90,31:85}}; // 確定版29（東松山新宿町の手書きの修正を反映）
-var SPECIAL={'398':{21:60,22:60}}; // 坂戸千代田の大パック（店の用紙の注記）
+var SPECIAL={'398':{21:30,22:20}}; // 坂戸千代田の大パック（12/21・22で計50。杉さん 12/20：雪で下振れるので120でなく50）
 function yeCalc(){if(!st.start||!srv.loaded)return null;var hb=houseBefore(today),a=st.act[today],pl=st.pl||{},o={};
   var p0=a?today+1:today;
   YK.forEach(function(k){var house=hb.s[k]+(a?(+((a.y||{})[k]||0)+(+((a.m||{})[k]||0))):0),store=srv.store?srv.store[k]:0,avg=srv.sold7?srv.sold7.sum[k]/srv.sold7.days:0;
     var N=house+store,rows=[],sold=0,sp=0,need=0,plan=0,first=null;
     function pk(d){var v=pl[d]&&pl[d][k];return (v==null||v==='')?0:+v;}
     if(p0===today)N+=pk(today);
-    for(var d=today+1;d<=31;d++){var out=d<=24?avg+((SPECIAL[k]||{})[d]||0):NEED[k][d];if(d<=24){sold+=avg;sp+=((SPECIAL[k]||{})[d]||0);}else need+=out;
+    function soldOf(d){var w=srv.soldBy&&srv.soldBy[d-7];return w?w[k]:avg;}  // 12/24までは先週の同じ曜日の販売数（杉さん 12/20）。無ければ直近7日の平均
+    for(var d=today+1;d<=31;d++){var sd=d<=24?soldOf(d):0,out=d<=24?sd+((SPECIAL[k]||{})[d]||0):NEED[k][d];if(d<=24){sold+=sd;sp+=((SPECIAL[k]||{})[d]||0);}else need+=out;
       var before=N;N-=out;if(N<0&&first===null)first=d;var p=d<=30&&d>=p0?pk(d):0;plan+=p;N+=p;rows.push({d:d,out:out,before:before,pack:p,night:N});}
     if(p0===today)plan+=pk(today);
     var days=0;for(var x=p0;x<=30;x++)days++;
@@ -325,8 +327,8 @@ window.PK={
     var y=Y[YKK],tabs=YK.map(function(t){return '<button class="'+(t===YKK?'on':'')+'" onclick="PK.ye(\''+t+'\')">'+nm(t,20)+'</button>';}).join('');
     var h='<h3>年末の過不足（'+nm(YKK,20)+'・'+nm(YKK,26)+'）</h3><div class="tabs">'+tabs+'</div>';
     h+='<table class="mt" style="width:100%"><tr><td>今の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）</td><td style="text-align:right"><b>'+f(y.house+y.store)+'</b></td></tr>'+
-      '<tr><td>12/24までに売れる見込み（直近'+(srv.sold7?srv.sold7.days:0)+'日の平均 1日'+Math.round(y.avg)+'袋）</td><td style="text-align:right">−'+f(y.sold)+'</td></tr>'+
-      (y.sp?'<tr><td>特設（坂戸千代田の大パック 12/21・22）</td><td style="text-align:right">−'+f(y.sp)+'</td></tr>':'')+
+      '<tr><td>12/24までに売れる見込み（先週の同じ曜日の販売数）</td><td style="text-align:right">−'+f(y.sold)+'</td></tr>'+
+      (y.sp?'<tr><td>特設（坂戸千代田の大パック 12/21・22で計50）</td><td style="text-align:right">−'+f(y.sp)+'</td></tr>':'')+
       '<tr><td>12/25〜31に出す数（確定版29）</td><td style="text-align:right">−'+f(y.need)+'</td></tr>'+
       '<tr><td>これから詰める予定（下に入れた数の合計）</td><td style="text-align:right">+'+f(y.plan)+'</td></tr>'+
       '<tr><td><b>12/31の後に残る数</b></td><td style="text-align:right" class="'+(y.end<0?'ng':'ok')+'"><b>'+(Math.round(y.end)>0?'+':'')+Math.round(y.end).toLocaleString('ja-JP')+'</b></td></tr></table>';
