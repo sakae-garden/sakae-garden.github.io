@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261215-11">
+<meta name="sg-build" content="pack-20261220-12">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -43,7 +43,7 @@ tr.sum td{border-top:2px solid var(--ink);font-weight:800}
 .sheet.on{display:flex}.sh{background:var(--card);width:100%;max-width:440px;border-radius:16px 16px 0 0;padding:12px;max-height:92vh;overflow:auto}
 .sh h3{margin:0 0 6px;font-size:15px}.sh p{margin:0 0 8px;font-size:12px;color:var(--sub)}
 .f{display:grid;grid-template-columns:1fr 80px 96px;gap:6px;align-items:center;margin-top:4px;font-size:13px}.f input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 8px}
-.f5{display:grid;grid-template-columns:1fr 38px 54px 54px 54px 54px;gap:4px;align-items:center;margin-top:4px;font-size:12.5px}.f5.f3{grid-template-columns:1fr 90px 90px}.f5.f4{grid-template-columns:1fr 52px 52px 52px 52px}.f5 input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 6px}.f5 .hd{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.15}
+.f5{display:grid;grid-template-columns:1fr 38px 54px 54px 54px 54px;gap:4px;align-items:center;margin-top:4px;font-size:12.5px}.f5.f3{grid-template-columns:1fr 90px 90px}.f5.f4{grid-template-columns:1fr 52px 52px 52px 52px}.f5.f2x{grid-template-columns:1fr 46px 70px 70px}.f5 input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;font-size:16px;text-align:right;padding:0 6px}.f5 .hd{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.15}
 .f .hd{font-size:11px;color:var(--sub);text-align:center}
 .sh .btns{position:sticky;bottom:0;background:var(--card);padding-top:6px}
 .mt th,.mt td{padding:3px 3px;font-size:11.5px;white-space:nowrap}.mt td:first-child{font-size:11.5px}
@@ -151,19 +151,17 @@ function shipOf(day){ // その日の出荷（日報の納品。無ければ配�
   if(srv.ship[day])return {v:srv.ship[day],src:'日報'};
   if(srv.est[day])return {v:srv.est[day],src:'配達商品情報'};
   var o={sk:zero(),ot:zero()},r=R[day-1];if(r&&r.n)STK.forEach(function(k){o.ot[k]=r.n[k]||0;});return {v:o,src:'計画'};}
-// day の朝（その日の出荷が出た後・その日の袋詰めの前）の寄居・森林公園の在庫。出荷は寄居から引き、森林公園から積んだ日はその数（手入力）だけ森林公園から引く
+// day の朝（その日の出荷が出た後・その日の袋詰めの前）のハウスの在庫（寄居＋森林公園の合計）。出荷は全体から引く（杉さん 12/20：拠点ごとに分けない）
 function houseBefore(day){
-  if(!st.start)return null;var y={},m={};STK.forEach(function(k){y[k]=+(st.start.y[k]||0);m[k]=+((st.start.m||{})[k]||0);});var missing=[];
+  if(!st.start)return null;var s={};STK.forEach(function(k){s[k]=+(st.start.y[k]||0)+(+((st.start.m||{})[k]||0));});var missing=[];
   for(var x=st.start.d+1;x<=day;x++){var sh=shipOf(x).v;
-    var ax=st.act[x]||{},out=ax.out||{};  // 出荷は寄居から。森林公園から積んだ数（手で入れた分）だけ森林公園から引く
-    STK.forEach(function(k){var all=sh.sk[k]+sh.ot[k],fromM=Math.min(+(out[k]||0),all);m[k]-=fromM;y[k]-=all-fromM;});
-    if(x<day){var a=st.act[x];if(a)STK.forEach(function(k){y[k]+=+((a.y||{})[k]||0)-(+((a.mv||{})[k]||0));m[k]+=+((a.m||{})[k]||0)+(+((a.mv||{})[k]||0));});else missing.push(x);}}
-  var s={};STK.forEach(function(k){s[k]=y[k]+m[k];});
-  return {s:s,y:y,m:m,missing:missing};}
+    STK.forEach(function(k){s[k]-=sh.sk[k]+sh.ot[k];});
+    if(x<day){var a=st.act[x];if(a)STK.forEach(function(k){s[k]+=+((a.y||{})[k]||0)+(+((a.m||{})[k]||0));});else missing.push(x);}}
+  return {s:s,missing:missing};}
 function base(){return (st.act[today]||(st.start&&st.start.d===today))&&today<30?today+1:today;} // 今日の実績が入ったら「明日の出荷分を引いた後」で見る
 function stockNow(){ // 在庫＝寄居＋森林公園＋ヤオコーの店
   var hb=houseBefore(base());if(!hb)return null;var t={};STK.forEach(function(k){t[k]=hb.s[k]+(srv.store?srv.store[k]:0);});
-  return {t:t,h:hb.s,y:hb.y,m:hb.m,missing:hb.missing};}
+  return {t:t,h:hb.s,missing:hb.missing};}
 function planCum(d){var s={};ORDER.forEach(function(k){var c=0;for(var x=13;x<=Math.min(d,25);x++)c+=R[x].p[k]-R[x].n[k];s[k]=Math.max(0,c);});return s;}
 function adjPlan(){ // 今日〜12/25の追加：目標−今の在庫を、残りの前倒しの日に計画の割合で配る
   var sn=stockNow(),out={};
@@ -190,11 +188,11 @@ function render(){
   h+='<div class="card"><div class="h">年末に詰めきれない分の前倒し<span>今の在庫 / 目標</span></div>';
   MAIN.forEach(function(k){var g=GOAL[k],s=sn?Math.max(0,sn.t[k]):0,p=Math.min(1,s/(g||1)),m=Math.min(1,pc[k]/(g||1));
     h+='<div class="g"><div>'+nm(k,20)+'</div><div class="bar"><i style="width:'+(p*100)+'%"></i><u style="left:calc('+(m*100)+'% - 1px)"></u></div><div class="n"><b>'+(sn?f(s):'–')+'</b> / '+f(g)+'</div></div>';});
-  if(sn){var sy=0,sm=0,ss=0;STK.forEach(function(k){sy+=sn.y[k];sm+=sn.m[k];ss+=(srv.store?srv.store[k]:0);});
-    h+='<div class="loc">寄居 <b>'+f(sy)+'</b>・森林公園 <b>'+f(sm)+'</b>・店 <b>'+f(ss)+'</b> 袋</div>';
+  if(sn){var sh0=0,ss=0;STK.forEach(function(k){sh0+=sn.h[k];ss+=(srv.store?srv.store[k]:0);});
+    h+='<div class="loc">ハウス（寄居＋森林公園） <b>'+f(sh0)+'</b>・店 <b>'+f(ss)+'</b> 袋</div>';
     var tpb=dayPlan(today),shipO={};Object.keys(CAP).forEach(function(k){shipO[k]=tpb[k]?tpb[k].n:0;});
-    var by=boxes(sn.y),bm=boxes(sn.m),bs=boxes(shipO)+BOX_FIX;
-    h+='<div class="loc">コンテナ 寄居 <b>'+by+'</b>・森林公園 <b>'+bm+'</b>・明日の出荷 <b>'+bs+'</b>（計 <b>'+(by+bm+bs)+'</b>）</div>';}
+    var bh=boxes(sn.h),bs=boxes(shipO)+BOX_FIX;
+    h+='<div class="loc">コンテナ ハウス <b>'+bh+'</b>・明日の出荷 <b>'+bs+'</b>（計 <b>'+(bh+bs)+'</b>）</div>';}
   else h+='<div class="lg"><i></i>在庫（寄居＋森林公園＋店）<u></u>今日までの予定の位置</div>';
   if(LD)h+='<div class="warn" style="color:var(--amber)">店の在庫・出荷の数を読み込み中…（数秒で出ます）</div>';
   else if(srv.err)h+='<div class="warn">'+srv.err+'</div>';
@@ -257,9 +255,9 @@ function drawGraph(){
 window.PK={
   mv:function(x){cur=Math.min(30,Math.max(13,cur+x));render();},
   act:function(){var a=st.act[cur]||{y:{},m:{},mv:{}},tp=dayPlan(cur);function v(o,k){return (o&&o[k]!=null)?o[k]:'';}
-    var h='<h3>12/'+cur+' 袋詰めの実績</h3><p>その日に詰めた袋の数（拠点ごと）。寄居から森林公園へ運んだ袋は「寄居→森林公園」に。配達で森林公園から積んだ袋は「森林公園から出荷」に（入れない日は、出荷は全部寄居から引きます）。</p><div class="f5"><div></div><div class="hd">予定</div><div class="hd">寄居で<br>詰めた</div><div class="hd">森林公園<br>で詰めた</div><div class="hd">寄居→<br>森林公園</div><div class="hd">森林公園<br>から出荷</div>';
-    ORDER.forEach(function(k){var has=(a.y&&a.y[k]!=null)||(a.m&&a.m[k]!=null)||(a.mv&&a.mv[k]!=null)||(a.out&&a.out[k]!=null);if(r10(tp[k].t)===0&&!has)return;var mvOK=STK.indexOf(k)>=0;
-      h+='<div>'+nm(k,cur)+'</div><div style="text-align:right">'+f(tp[k].t)+'</div><input inputmode="numeric" id="ay'+k+'" value="'+v(a.y,k)+'"><input inputmode="numeric" id="am'+k+'" value="'+v(a.m,k)+'">'+(mvOK?'<input inputmode="numeric" id="av'+k+'" value="'+v(a.mv,k)+'"><input inputmode="numeric" id="ao'+k+'" value="'+v(a.out,k)+'">':'<div></div><div></div>');});
+    var h='<h3>12/'+cur+' 袋詰めの実績</h3><p>その日に詰めた袋の数。在庫は寄居と森林公園を合わせた会社全体で見ます（運んだ数・森林公園から積んだ数は入れなくてよい）。出荷は日報の納品の数を全体から引きます。</p><div class="f5 f2x"><div></div><div class="hd">予定</div><div class="hd">寄居で<br>詰めた</div><div class="hd">森林公園<br>で詰めた</div>';
+    ORDER.forEach(function(k){var has=(a.y&&a.y[k]!=null)||(a.m&&a.m[k]!=null);if(r10(tp[k].t)===0&&!has)return;
+      h+='<div>'+nm(k,cur)+'</div><div style="text-align:right">'+f(tp[k].t)+'</div><input inputmode="numeric" id="ay'+k+'" value="'+v(a.y,k)+'"><input inputmode="numeric" id="am'+k+'" value="'+v(a.m,k)+'">';});
     h+='</div>';
     var s0=st.start;h+='<h3 style="margin-top:14px">始めの在庫（最初の1回だけ）</h3><p>'+(s0?'12/'+s0.d+' の袋詰めが終わった時点で入れた数。直すときだけ書き換えてください。':'袋詰めが終わった時点のヤオコーの在庫（翌日出荷する分も含めた、数えたままの数）。この日（12/'+cur+'）の数として入れます。店の在庫は入れなくてよい（自動）。')+'<br>コンテナの数と、半端なコンテナに入っている袋の数（端数）で入れます（1コンテナ：99円60・198円40・398円20・598円15袋）。</p><div class="f5 f4"><div></div><div class="hd">寄居<br>コンテナ</div><div class="hd">寄居<br>端数</div><div class="hd">森林公園<br>コンテナ</div><div class="hd">森林公園<br>端数</div>';
     var sc=(s0&&s0.c)||{};function cv(loc,k,i){var c=sc[loc]&&sc[loc][k];if(c)return c[i];if(i===0&&s0&&s0[loc]&&s0[loc][k]!=null){return '';}return '';}
@@ -270,8 +268,8 @@ window.PK={
     h+='</div><div id="stot" style="font-size:12px;color:var(--sub);margin-top:4px"></div><div>';
     h+='</div>';if(s0&&s0.d!==cur)h+='<label style="display:block;margin-top:10px;padding:8px;border:1px solid #c33;border-radius:8px"><input type="checkbox" id="rc"> <b>12/'+cur+' に数え直した</b>（上の「始めの在庫」に、12/'+cur+' の袋詰めが終わった後に数えた数を全部入れ直してから、ここにチェックして保存。12/'+cur+' までの袋詰めの実績は計算に使わなくなります）</label>';
     h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.saveAct()">保存する</button></div>';open_(h);},
-  saveAct:function(){var a={y:{},m:{},mv:{},out:{}},any=false;
-    ORDER.forEach(function(k){[['ay','y'],['am','m'],['av','mv'],['ao','out']].forEach(function(p){var e=$(p[0]+k);if(e&&e.value!==''){a[p[1]][k]=+e.value;any=true;}});});
+  saveAct:function(){var a={y:{},m:{}},any=false;
+    ORDER.forEach(function(k){[['ay','y'],['am','m']].forEach(function(p){var e=$(p[0]+k);if(e&&e.value!==''){a[p[1]][k]=+e.value;any=true;}});});
     if(any)st.act[cur]=a;else delete st.act[cur];
     var y={},m={},c={y:{},m:{}},anyS=false;STK.forEach(function(k){[['y',y],['m',m]].forEach(function(p){var ec=$('ic'+p[0]+k),eh=$('i'+p[0]+k),cn=ec&&ec.value!==''?+ec.value:null,hs=eh&&eh.value!==''?+eh.value:null;
       if(cn!==null||hs!==null){p[1][k]=(cn||0)*CAP[k]+(hs||0);c[p[0]][k]=[cn===null?'':cn,hs===null?'':hs];anyS=true;}});});
@@ -280,10 +278,10 @@ window.PK={
     else if(anyS)st.start={d:st.start?st.start.d:cur,y:y,m:m,c:c};else st.start=null;
     save();close_();load();},
   stock:function(){var hb=houseBefore(base()),sn=stockNow();
-    var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>寄居・森林公園＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。出荷は寄居から引き、「森林公園から出荷」を入れた日はその数だけ森林公園から引きます。店＝各店の残り（日報アプリ）。</p>';
+    var h='<h3>在庫の内訳（'+(base()>today?'今日の袋詰めの後・明日の出荷分を引いた残り':'12/'+today+' の朝')+'）</h3><p>ハウス（寄居＋森林公園）＝始めの在庫＋袋詰めの実績−出荷（日報の納品。まだ無い日は配達商品情報）。会社全体で見るので、拠点の間で運んだ数・どこから積んだかは計算に使いません。店＝各店の残り（日報アプリ）。</p>';
     if(!hb){h+='<p class="warn">始めの在庫が未入力です。</p>';}
-    else{var by=boxes(hb.y),bm=boxes(hb.m);h+='<p><b>コンテナ</b>：寄居 '+by+'・森林公園 '+bm+'（在庫の袋÷入る数を商品ごとに切り上げ。99円60・198円40・398円20・598円15袋）</p><table class="mt"><tr><th>商品</th><th>寄居</th><th>森林公園</th><th>店</th><th>合計</th></tr>';
-      STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.y[k])+'</td><td>'+f(hb.m[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
+    else{var bh=boxes(hb.s);h+='<p><b>コンテナ</b>：ハウス '+bh+'（在庫の袋÷入る数を商品ごとに切り上げ。99円60・198円40・398円20・598円15袋）</p><table class="mt"><tr><th>商品</th><th>ハウス</th><th>店</th><th>合計</th></tr>';
+      STK.forEach(function(k){h+='<tr><td>'+nm(k,20)+'</td><td>'+f(hb.s[k])+'</td><td>'+(srv.store?f(srv.store[k]):'–')+'</td><td><b>'+f(sn.t[k])+'</b></td></tr>';});
       h+='</table>';
       var sns=Object.keys(srv.storeBy||{});if(sns.length){h+='<h3 style="margin-top:12px">店ごとの在庫</h3><table class="mt"><tr><th>店</th>';MAIN.forEach(function(k){h+='<th>'+nm(k,20)+'</th>';});h+='</tr>';
         sns.forEach(function(sn){h+='<tr><td>'+shortName(sn)+'</td>';MAIN.forEach(function(k){h+='<td>'+(srv.storeBy[sn][k]||0)+'</td>';});h+='</tr>';});h+='</table>';}
