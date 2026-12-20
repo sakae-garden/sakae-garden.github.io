@@ -173,7 +173,7 @@ var YK=['198','398','598'];
 var NEED={'198':{25:620,26:850,27:1090,28:1370,29:1510,30:2330,31:1980},'398':{25:165,26:410,27:475,28:570,29:645,30:885,31:585},'598':{25:20,26:30,27:35,28:55,29:65,30:90,31:85}}; // 確定版29（東松山新宿町の手書きの修正を反映）
 var SPECIAL={'398':{21:30,22:20}}; // 坂戸千代田の大パック（12/21・22で計50。杉さん 12/20：雪で下振れるので120でなく50）
 function yeCalc(){if(!st.start||!srv.loaded)return null;var hb=houseBefore(today),a=st.act[today],pl=st.pl||{},o={};
-  var p0=a?today+1:today;
+  var p0=today;  // 詰める予定は今日から入れられる（実績は別の画面「実績を入れる」で登録。杉さん 12/21）
   // 昨日の夜の在庫から始める（杉さん 12/21）：ハウス＝今日の配達を引く前、店＝昨日の閉店時の残り。今日も明日以降と同じく売れる見込みを引く（配達は引かない）
   var shT=tot(shipOf(today).v);
   YK.forEach(function(k){var house=hb.s[k]+shT[k],store=srv.storeY?srv.storeY[k]:(srv.store?srv.store[k]:0),avg=srv.sold7?srv.sold7.sum[k]/srv.sold7.days:0;
@@ -182,9 +182,9 @@ function yeCalc(){if(!st.start||!srv.loaded)return null;var hb=houseBefore(today
     function pkA(d){if(d===today&&a)return +((a.y||{})[k]||0)+(+((a.m||{})[k]||0));return pk(d);}
     function soldOf(d){if(k==='598')return 0;var w=srv.soldBy&&srv.soldBy[d-7];return w?w[k]:avg;}  // 598円は12/24まで出さない（杉さん 12/20）  // 12/24までは先週の同じ曜日の販売数（杉さん 12/20）。無ければ直近7日の平均
     for(var d=today;d<=31;d++){var sd=d<=24?soldOf(d):0,out=d<=24?sd+((SPECIAL[k]||{})[d]||0):NEED[k][d];if(d<=24){sold+=sd;sp+=((SPECIAL[k]||{})[d]||0);}else need+=out;
-      var before=N;N-=out;if(N<0&&first===null)first=d;var p=d<=30?(d>=p0?pk(d):(d===today?pkA(d):0)):0;if(d>=p0)plan+=p;N+=p;rows.push({d:d,out:out,before:before,pack:p,night:N});}
+      var before=N;N-=out;if(N<0&&first===null)first=d;var act=(d===today&&a)?pkA(d):null,p=d<=30?(act!=null?act:pk(d)):0;plan+=p;N+=p;rows.push({d:d,out:out,before:before,pack:p,act:act,night:N});}  // 今日の実績が入っていれば計算は実績を使う
     var days=0;for(var x=p0;x<=30;x++)days++;
-    var short=need+sold+sp-(house+store)-(a?pkA(today):0);  // 予定を入れないときに足りない数
+    var short=need+sold+sp-(house+store);  // 予定を入れないときに足りない数
     var rest=0;for(var x2=25;x2<=30;x2++)if(x2>today)rest+=NEED[k][x2]*0.1;  // 12/25〜30に出した数の1割が店に売れ残る場合（杉さん 12/21）
     var yA=srv.soldBy&&srv.soldBy[today-1]?srv.soldBy[today-1][k]:null,yF=(k==='598'||today-1>24)?null:(srv.soldBy&&srv.soldBy[today-8]?srv.soldBy[today-8][k]:null);
     o[k]={yA:yA,yF:yF,house:house,store:store,avg:avg,sold:sold,sp:sp,need:need,plan:plan,end:N,rest:rest,end10:N+rest,first:first,rows:rows,p0:p0,days:days,per:days?Math.max(0,short)/days:0,short:short};});
@@ -332,16 +332,16 @@ window.PK={
     var y=Y[YKK],tabs=YK.map(function(t){return '<button class="'+(t===YKK?'on':'')+'" onclick="PK.ye(\''+t+'\')">'+nm(t,20)+'</button>';}).join('');
     var h='<h3>年末の過不足（'+nm(YKK,20)+'・'+nm(YKK,26)+'）</h3><div class="tabs">'+tabs+'</div>';
     if(y.yA!=null)h+='<p style="font-weight:700">昨日（12/'+(today-1)+'）売れた数：'+f(y.yA)+'袋'+(y.yF!=null?'（見込み '+f(y.yF)+'袋 → '+(y.yA-y.yF>=0?'+':'')+Math.round(y.yA-y.yF).toLocaleString('ja-JP')+'袋。多く売れれば在庫が減り、少なければ増えて、下の過不足に反映済み）':'')+'</p>';
-    h+='<p>昨日（12/'+(today-1)+'）の夜の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）＝<b>'+f(y.house+y.store)+'</b>袋から、毎日「売れる・出す」を引き「詰める予定」を足した夜の在庫。12/24までは先週の同じ曜日の販売数（＋坂戸千代田の大パック）、12/25からは確定版29。詰める予定を入れて保存すると計算し直します（実績を入れた日は入れなくてよい）。</p><div class="scr"><table class="mt"><tr><th>日</th><th>売れる・出す</th><th>詰める予定</th><th>夜の在庫</th><th>朝に足りない</th></tr>';
+    h+='<p>昨日（12/'+(today-1)+'）の夜の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）＝<b>'+f(y.house+y.store)+'</b>袋から、毎日「売れる・出す」を引き「詰める予定」を足した夜の在庫。12/24までは先週の同じ曜日の販売数（＋坂戸千代田の大パック）、12/25からは確定版29。詰める予定を入れて保存すると計算し直します。袋詰めの実績はここでは入れず、メイン画面の「実績を入れる」で登録します（今日の実績が入ると、今日の計算は予定でなく実績を使います）。</p><div class="scr"><table class="mt"><tr><th>日</th><th>売れる・出す</th><th>詰める予定</th><th>夜の在庫</th><th>朝に足りない</th></tr>';
     var pl=st.pl||{};
     if(false)h+='<tr><td>'+today+'（今日）</td><td>–</td><td><input inputmode="numeric" style="width:64px" id="yp'+today+'" value="'+((pl[today]&&pl[today][YKK]!=null)?pl[today][YKK]:'')+'"></td><td>'+f(y.house+y.store+((pl[today]&&+pl[today][YKK])||0))+'</td><td></td></tr>';
-    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30&&r.d>=y.p0?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+'</td><td>'+f(r.night)+'</td><td class="'+(bad?'ng':'')+'">'+(bad?f(r.out-Math.max(0,r.before)):'')+'</td></tr>';});
+    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+(r.act!=null?'<br><small>実績 '+f(r.act)+'（計算はこちら）</small>':'')+'</td><td>'+f(r.night)+'</td><td class="'+(bad?'ng':'')+'">'+(bad?f(r.out-Math.max(0,r.before)):'')+'</td></tr>';});
     h+='</table></div>';
     h+='<table class="mt" style="width:100%"><tr><td>昨日の夜の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）</td><td style="text-align:right"><b>'+f(y.house+y.store)+'</b></td></tr>'+
       '<tr><td>今日〜12/24に売れる見込み（先週の同じ曜日の販売数）</td><td style="text-align:right">−'+f(y.sold)+'</td></tr>'+
       (y.sp?'<tr><td>特設（坂戸千代田の大パック 12/21・22で計50）</td><td style="text-align:right">−'+f(y.sp)+'</td></tr>':'')+
       '<tr><td>12/25〜31に出す数（確定版29）</td><td style="text-align:right">−'+f(y.need)+'</td></tr>'+
-      '<tr><td>これから詰める予定（下に入れた数の合計）</td><td style="text-align:right">+'+f(y.plan)+'</td></tr>'+
+      '<tr><td>今日から詰める数（予定の合計。今日の実績が入っていれば今日は実績）</td><td style="text-align:right">+'+f(y.plan)+'</td></tr>'+
       '<tr><td><b>12/31の後に残る数</b></td><td style="text-align:right" class="'+(y.end<0?'ng':'ok')+'"><b>'+(Math.round(y.end)>0?'+':'')+Math.round(y.end).toLocaleString('ja-JP')+'</b></td></tr>'+
       '<tr><td>（参考）12/25〜30に出した数の1割が店に残る場合 '+'+'+f(y.rest)+'</td><td style="text-align:right" class="'+(y.end10<0?'ng':'ok')+'">'+(Math.round(y.end10)>0?'+':'')+Math.round(y.end10).toLocaleString('ja-JP')+'</td></tr>'+'</table>';
     h+='<p>予定を入れないと <b>'+f(Math.max(0,y.short))+'</b> 袋足りない → 12/'+y.p0+'〜30の'+y.days+'日、毎日 <b>'+Math.ceil(y.per).toLocaleString('ja-JP')+'</b> 袋詰めれば足りる計算。</p>';
