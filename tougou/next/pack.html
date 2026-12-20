@@ -176,7 +176,7 @@ function yeCalc(){if(!st.start||!srv.loaded)return null;var hb=houseBefore(today
     var N=house+store,rows=[],sold=0,sp=0,need=0,plan=0,first=null;
     function pk(d){var v=pl[d]&&pl[d][k];return (v==null||v==='')?0:+v;}
     if(p0===today)N+=pk(today);
-    function soldOf(d){var w=srv.soldBy&&srv.soldBy[d-7];return w?w[k]:avg;}  // 12/24までは先週の同じ曜日の販売数（杉さん 12/20）。無ければ直近7日の平均
+    function soldOf(d){if(k==='598')return 0;var w=srv.soldBy&&srv.soldBy[d-7];return w?w[k]:avg;}  // 598円は12/24まで出さない（杉さん 12/20）  // 12/24までは先週の同じ曜日の販売数（杉さん 12/20）。無ければ直近7日の平均
     for(var d=today+1;d<=31;d++){var sd=d<=24?soldOf(d):0,out=d<=24?sd+((SPECIAL[k]||{})[d]||0):NEED[k][d];if(d<=24){sold+=sd;sp+=((SPECIAL[k]||{})[d]||0);}else need+=out;
       var before=N;N-=out;if(N<0&&first===null)first=d;var p=d<=30&&d>=p0?pk(d):0;plan+=p;N+=p;rows.push({d:d,out:out,before:before,pack:p,night:N});}
     if(p0===today)plan+=pk(today);
@@ -326,6 +326,11 @@ window.PK={
   ye:function(k){YKK=k||YKK;var Y=yeCalc();if(!Y){open_('<p>読み込み中です。少し待ってから開いてください。</p><div class="btns"><button onclick="PK.close()">閉じる</button></div>');return;}
     var y=Y[YKK],tabs=YK.map(function(t){return '<button class="'+(t===YKK?'on':'')+'" onclick="PK.ye(\''+t+'\')">'+nm(t,20)+'</button>';}).join('');
     var h='<h3>年末の過不足（'+nm(YKK,20)+'・'+nm(YKK,26)+'）</h3><div class="tabs">'+tabs+'</div>';
+    h+='<p>今の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）＝<b>'+f(y.house+y.store)+'</b>袋から、毎日「売れる・出す」を引き「詰める予定」を足した夜の在庫。12/24までは先週の同じ曜日の販売数（＋坂戸千代田の大パック）、12/25からは確定版29。詰める予定を入れて保存すると計算し直します（実績を入れた日は入れなくてよい）。</p><div class="scr"><table class="mt"><tr><th>日</th><th>売れる・出す</th><th>詰める予定</th><th>夜の在庫</th></tr>';
+    var pl=st.pl||{};
+    if(y.p0===today)h+='<tr><td>'+today+'（今日）</td><td>–</td><td><input inputmode="numeric" style="width:64px" id="yp'+today+'" value="'+((pl[today]&&pl[today][YKK]!=null)?pl[today][YKK]:'')+'"></td><td>'+f(y.house+y.store+((pl[today]&&+pl[today][YKK])||0))+'</td></tr>';
+    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30&&r.d>=y.p0?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+'</td><td class="'+(bad||r.night<0?'ng':'')+'">'+f(r.night)+(bad?' 不足':'')+'</td></tr>';});
+    h+='</table></div>';
     h+='<table class="mt" style="width:100%"><tr><td>今の在庫（ハウス '+f(y.house)+'＋店 '+f(y.store)+'）</td><td style="text-align:right"><b>'+f(y.house+y.store)+'</b></td></tr>'+
       '<tr><td>12/24までに売れる見込み（先週の同じ曜日の販売数）</td><td style="text-align:right">−'+f(y.sold)+'</td></tr>'+
       (y.sp?'<tr><td>特設（坂戸千代田の大パック 12/21・22で計50）</td><td style="text-align:right">−'+f(y.sp)+'</td></tr>':'')+
@@ -333,11 +338,7 @@ window.PK={
       '<tr><td>これから詰める予定（下に入れた数の合計）</td><td style="text-align:right">+'+f(y.plan)+'</td></tr>'+
       '<tr><td><b>12/31の後に残る数</b></td><td style="text-align:right" class="'+(y.end<0?'ng':'ok')+'"><b>'+(Math.round(y.end)>0?'+':'')+Math.round(y.end).toLocaleString('ja-JP')+'</b></td></tr></table>';
     h+='<p>予定を入れないと <b>'+f(Math.max(0,y.short))+'</b> 袋足りない → 12/'+y.p0+'〜30の'+y.days+'日、毎日 <b>'+Math.ceil(y.per).toLocaleString('ja-JP')+'</b> 袋詰めれば足りる計算。</p>';
-    h+='<p>下の「詰める予定」に日ごとの数を入れると、夜の在庫と過不足が計算し直されます（その日の実績を入れた日は入れなくてよい）。</p><div class="scr"><table class="mt"><tr><th>日</th><th>売れる・出す</th><th>詰める予定</th><th>夜の在庫</th></tr>';
-    var pl=st.pl||{};
-    if(y.p0===today)h+='<tr><td>'+today+'（今日）</td><td>–</td><td><input inputmode="numeric" style="width:64px" id="yp'+today+'" value="'+((pl[today]&&pl[today][YKK]!=null)?pl[today][YKK]:'')+'"></td><td>'+f(y.house+y.store+((pl[today]&&+pl[today][YKK])||0))+'</td></tr>';
-    y.rows.forEach(function(r){var bad=r.before-r.out<0;h+='<tr><td>'+r.d+'（'+(R[r.d]?R[r.d].w:'木')+'）</td><td>'+f(r.out)+'</td><td>'+(r.d<=30&&r.d>=y.p0?'<input inputmode="numeric" style="width:64px" id="yp'+r.d+'" value="'+((pl[r.d]&&pl[r.d][YKK]!=null)?pl[r.d][YKK]:'')+'">':'–')+'</td><td class="'+(bad||r.night<0?'ng':'')+'">'+f(r.night)+(bad?' 不足':'')+'</td></tr>';});
-    h+='</table></div><div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.yeSave()">予定を保存して計算</button></div>';open_(h);},
+    h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.yeSave()">予定を保存して計算</button></div>';open_(h);},
   yeSave:function(){st.pl=st.pl||{};for(var d=today;d<=30;d++){var e=$('yp'+d);if(!e)continue;st.pl[d]=st.pl[d]||{};if(e.value==='')delete st.pl[d][YKK];else st.pl[d][YKK]=+e.value;}
     save();render();PK.ye(YKK);},
   go:function(d){cur=d;close_();render();},
