@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261221-16">
+<meta name="sg-build" content="pack-20261221-17">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -242,7 +242,7 @@ function render(){
   var Y=LD?null:yeCalc();
   if(Y){h+='<div class="card"><div class="h">年末の過不足（ハウス＋店）<span>12/31の後に残る数</span></div><table class="mt" style="width:100%"><tr><th>商品</th><th>昨夜の在庫</th><th>予定で</th><th>1割残る場合</th><th>予定なしなら毎日</th></tr>';
     YK.forEach(function(k){var y=Y[k],e=Math.round(y.end);h+='<tr onclick="PK.ye(\''+k+'\')"><td>'+nm(k,20)+'</td><td>'+f(y.house+y.store)+'</td><td class="'+(e<0?'ng':'ok')+'">'+(e>0?'+':'')+e.toLocaleString('ja-JP')+(y.first?'（12/'+y.first+'に不足）':'')+'</td><td class="'+(y.end10<0?'ng':'ok')+'">'+(Math.round(y.end10)>0?'+':'')+Math.round(y.end10).toLocaleString('ja-JP')+'</td><td>'+Math.ceil(y.per).toLocaleString('ja-JP')+'袋</td></tr>';});
-    h+='</table><div class="note">「1割残る場合」＝12/25〜30に店に出した数の1割が売れ残り、12/31の納品をその分減らせるとしたときの12/31の後の数。押すと日ごとの表と、詰める予定の入力。「予定なしなら毎日」＝これから毎日同じ数を詰めるなら何袋か</div></div>';}
+    h+='</table><div class="btns" style="margin-top:6px"><button onclick="PK.list()" style="flex:1">袋詰め一覧（198・398・598円 日ごと）</button></div><div class="note">「1割残る場合」＝12/25〜30に店に出した数の1割が売れ残り、12/31の納品をその分減らせるとしたときの12/31の後の数。押すと日ごとの表と、詰める予定の入力。「予定なしなら毎日」＝これから毎日同じ数を詰めるなら何袋か</div></div>';}
   h+='<div class="btns"><button onclick="PK.act()" style="flex:1.4">実績を入れる</button><button class="s" onclick="PK.graph()">グラフ</button><button class="s" onclick="PK.stock()">内訳</button><button class="s" onclick="PK.month()">一覧</button></div>';
   $('app').innerHTML=h;}
 function open_(h){$('sh').innerHTML=h;$('sheet').classList.add('on');}
@@ -346,6 +346,19 @@ window.PK={
       '<tr><td>（参考）12/25〜30に出した数の1割が店に残る場合 '+'+'+f(y.rest)+'</td><td style="text-align:right" class="'+(y.end10<0?'ng':'ok')+'">'+(Math.round(y.end10)>0?'+':'')+Math.round(y.end10).toLocaleString('ja-JP')+'</td></tr>'+'</table>';
     h+='<p>予定を入れないと <b>'+f(Math.max(0,y.short))+'</b> 袋足りない → 12/'+y.p0+'〜30の'+y.days+'日、毎日 <b>'+Math.ceil(y.per).toLocaleString('ja-JP')+'</b> 袋詰めれば足りる計算。</p>';
     h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.yeSave()">予定を保存して計算</button></div>';open_(h);},
+  list:function(){var Y=yeCalc();if(!Y){open_('<p>読み込み中です。少し待ってから開いてください。</p><div class="btns"><button onclick="PK.close()">閉じる</button></div>');return;}
+    var pl=st.pl||{},a=st.act[today];
+    var h='<h3>袋詰め一覧（ホワイトボード用）</h3><p>198円・398円・598円の、日ごとに詰める予定の数。ここで直して保存できます（「年末の過不足」の予定と同じ数）。今日の実績が入っていれば下に表示。</p>';
+    h+='<table class="mt" style="width:100%"><tr><th>日</th>'+YK.map(function(k){return '<th>'+nm(k,20)+'</th>';}).join('')+'</tr>';
+    for(var d=today;d<=30;d++){var dw=R[d]?R[d].w:'';h+='<tr'+(d===today?' style="background:#fff7d6"':'')+'><td>'+d+'（'+dw+'）'+(d===today?'<br><b>今日</b>':'')+'</td>';
+      YK.forEach(function(k){var v=(pl[d]&&pl[d][k]!=null)?pl[d][k]:'';var ac=(d===today&&a)?(+((a.y||{})[k]||0)+(+((a.m||{})[k]||0))):null;
+        h+='<td><input inputmode="numeric" style="width:60px" id="gl'+d+'_'+k+'" value="'+v+'">'+(ac!=null?'<br><small>実績 '+f(ac)+'</small>':'')+'</td>';});
+      h+='</tr>';}
+    h+='<tr><td>12/31の後</td>'+YK.map(function(k){var e=Math.round(Y[k].end);return '<td class="'+(e<0?'ng':'ok')+'">'+(e>0?'+':'')+e.toLocaleString('ja-JP')+'<br><small>1割残る '+(Y[k].end10>0?'+':'')+Math.round(Y[k].end10).toLocaleString('ja-JP')+'</small></td>';}).join('')+'</tr>';
+    h+='<tr><td>朝に足りない日</td>'+YK.map(function(k){var b=Y[k].rows.filter(function(r){return r.before-r.out<0;}).map(function(r){return r.d+'日 '+f(r.out-Math.max(0,r.before));});return '<td class="'+(b.length?'ng':'')+'">'+(b.length?b.join('<br>'):'なし')+'</td>';}).join('')+'</tr></table>';
+    h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.listSave()">保存して計算</button></div>';open_(h);},
+  listSave:function(){st.pl=st.pl||{};for(var d=today;d<=30;d++)YK.forEach(function(k){var e=$('gl'+d+'_'+k);if(!e)return;st.pl[d]=st.pl[d]||{};if(e.value==='')delete st.pl[d][k];else st.pl[d][k]=+e.value;});
+    save();render();PK.list();},
   yeSave:function(){st.pl=st.pl||{};for(var d=today;d<=30;d++){var e=$('yp'+d);if(!e)continue;st.pl[d]=st.pl[d]||{};if(e.value==='')delete st.pl[d][YKK];else st.pl[d][YKK]=+e.value;}
     save();render();PK.ye(YKK);},
   go:function(d){cur=d;close_();render();},
