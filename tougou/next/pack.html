@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261223-19">
+<meta name="sg-build" content="pack-20261223-20">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -100,13 +100,14 @@ function isSaka(sn){for(var i=0;i<SAKA.length;i++)if(sn.indexOf(SAKA[i])>=0)retu
 function shortName(sn){return sn.replace('ヤオコー','').replace(/店$/,'');}
 function save(){st.savedAt=new Date().toISOString();try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}sync={s:'chk',at:''};showSync();pushSrv();}
 var R={};D.rows.forEach(function(r){R[r.d]=r;});
-// ---- 原料納品（児玉バイパスの398・598・980円。杉さん 12/21・12/23）----
-// 大ケースに並べて出すだけで袋に詰めない（手間は袋詰めの約4分の1）。12/25〜の袋詰めに要る数・出荷・店の在庫から外す。数は納品する日ごと（確定版29の児玉バイパス）
-var RAWK=['398','598','980'],RAWG={'398':195,'598':275,'980':510},RAWFROM=25;
-var RAW0={'398':{25:20,26:30,27:30,28:40,29:40,30:60,31:60},'598':{25:5,26:5,27:5,28:10,29:10,30:10,31:10},'980':{25:0,26:0,27:0,28:5,29:5,30:5,31:5}};
-function isRaw(sn,k,day){return day>=RAWFROM&&sn.indexOf('児玉')>=0&&RAWK.indexOf(k)>=0;}
+// ---- 原料納品（児玉バイパスの398・598・980円、坂戸千代田の798円。杉さん 12/21・12/23）----
+// 大ケースに並べて出すだけで袋に詰めない（手間は袋詰めの約4分の1）。12/25〜の袋詰めに要る数・出荷・店の在庫から外す。数は納品する日ごと（確定版29）
+var RAWK=['398','598','980','798'],RAWS={'398':'児玉','598':'児玉','980':'児玉','798':'坂戸千代田'},RAWG={'398':195,'598':275,'980':510,'798':415},RAWFROM=25;
+var RAW0={'398':{25:20,26:30,27:30,28:40,29:40,30:60,31:60},'598':{25:5,26:5,27:5,28:10,29:10,30:10,31:10},'980':{25:0,26:0,27:0,28:5,29:5,30:5,31:5},'798':{25:0,26:0,27:0,28:0,29:0,30:10,31:10}};
+function isRaw(sn,k,day){return day>=RAWFROM&&RAWK.indexOf(k)>=0&&sn.indexOf(RAWS[k])>=0;}
 function rawOf(k,d){var v=st.raw&&st.raw[d]?st.raw[d][k]:null;return (v==null||v==='')?((RAW0[k]||{})[d]||0):+v;}
 RAWK.forEach(function(k){for(var d=24;d<=30;d++){var m=RAW0[k][d+1];R[d].n[k]=Math.max(0,(R[d].n[k]||0)-m);R[d].p[k]=Math.max(0,(R[d].p[k]||0)-m);}});
+D.rows.forEach(function(r){if(r.n['798']!=null)r.n['798']=0;if(r.p['798']!=null)r.p['798']=0;});  // 798円は全部原料納品なので、袋詰めの計画には出さない
 var now=new Date();var TD=(now.getFullYear()===2026&&now.getMonth()===11)?now.getDate():13;
 var today=Math.min(30,Math.max(13,TD));var cur=today;
 // 目標：年末に詰めきれない分＝計画の前倒しの合計（12/25の夜に持っている分）
@@ -178,7 +179,7 @@ function houseBefore(day){
 // 12/24までは直近7日のエスマルシェの販売数の1日平均で売れ、12/25〜31は確定版29の数を出す。袋詰めの予定は杉さんが入れる。
 var YK=['198','398','598','980'];
 var NEED={'198':{25:620,26:850,27:1090,28:1370,29:1510,30:2330,31:1980},'398':{25:165,26:410,27:475,28:570,29:645,30:885,31:585},'598':{25:20,26:30,27:35,28:55,29:65,30:90,31:85},'980':{25:0,26:0,27:0,28:10,29:10,30:10,31:10}}; // 確定版29（東松山新宿町の手書きの修正を反映）。13店の合計
-RAWK.forEach(function(k){for(var d=25;d<=31;d++)NEED[k][d]-=RAW0[k][d];}); // 児玉バイパスの原料納品は袋詰めしないので引く
+RAWK.forEach(function(k){if(NEED[k])for(var d=25;d<=31;d++)NEED[k][d]-=RAW0[k][d];}); // 児玉バイパスの原料納品は袋詰めしないので引く
 var SPECIAL={'398':{21:30,22:20}}; // 坂戸千代田の大パック（12/21・22で計50。杉さん 12/20：雪で下振れるので120でなく50）
 // 袋詰め予定からの増減（杉さん 12/21）：基準＝ある時点の「12/31の後に残る数」。今の数との差を「○袋増（もっと詰める）／○袋減（減らせる）」で出す。予定を直すと差が戻る
 var YBASE0={at:'12/21 07:00','198':-260,'398':131,'598':35,'980':0}; // 最初の基準＝12/21朝に杉さんが入れた予定の数での「12/31の後」。398円・598円は児玉の原料納品（280・55）を必要な数から引いたので、同じだけ足した（元は−149・−20）
@@ -248,9 +249,9 @@ function render(){
   h+='<div class="card"><div class="h">'+(cur===today?'今日':'この日')+'詰める袋<span>通常＝翌日の出荷分'+(cur===today&&(srv.est[cur+1]||srv.ship[cur+1])?'（配達商品情報）':'')+'</span></div><table><tr><th>商品</th><th>通常</th><th>追加</th><th>合計</th></tr>';
   ORDER.forEach(function(k){var x=tp[k];if(r10(x.n)===0&&r10(x.e)===0)return;var neg=x.e<0;tn+=x.n;te+=Math.max(0,x.e);tt+=x.t;std+=x.t*D.W[k];
     h+='<tr><td>'+nm(k,cur)+'</td><td>'+(LD?'…':f(x.n))+'</td><td class="add'+(neg?' neg':'')+'">'+(LD?'…':neg?'在庫から'+f(-x.e):(r10(x.e)?'+'+f(x.e):'–'))+'</td><td class="tot">'+(LD?'…':f(x.t))+'</td></tr>';});
-  var rwN=[],rwD=cur+1;RAWK.forEach(function(k){var v=rawOf(k,rwD);if(v>0&&rwD>=RAWFROM){rwN.push(nm(k,rwD)+' '+v);std+=v*D.W[k]/4;}});
+  var rwN=[],rwD=cur+1;RAWK.forEach(function(k){var v=rawOf(k,rwD);if(v>0&&rwD>=RAWFROM){rwN.push((k==='798'?'坂戸千代田 ':k==='398'?'児玉バイパス ':'')+nm(k,rwD)+' '+v);std+=v*D.W[k]/4;}});
   h+='<tr class="sum"><td>計</td><td>'+(LD?'…':f(tn))+'</td><td class="add">'+(LD?'…':'+'+f(te))+'</td><td class="tot">'+(LD?'…':f(tt))+'</td></tr></table>';
-  if(rwN.length)h+='<div class="note"><b>原料納品（児玉バイパス・12/'+rwD+'に納品）</b>：'+rwN.join('・')+' 袋分。上の袋の数には入れていない</div>';
+  if(rwN.length)h+='<div class="note"><b>原料納品（12/'+rwD+'に納品）</b>：'+rwN.join('・')+' 袋分。上の袋の数には入れていない</div>';
   h+='<div class="cap"><span>標準袋 計画 <b class="'+(std>r.cap?'over':'')+'">'+f(std)+'</b> / 詰められる量 <b>'+f(r.cap)+'</b></span><span>'+(st.act[cur]?'<b class="ok">実績あり</b>':'実績なし')+'</span></div>';
   var shs=0;Object.keys(SHORT).forEach(function(k){shs+=SHORT[k]*D.W[k];});
   if(!LD&&shs>=20)h+='<div class="warn">人手不足：年末に約'+f(shs/2)+'袋（198円換算）足りない見込み</div>';
@@ -364,7 +365,7 @@ window.PK={
     h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.yeSave()">予定を保存して計算</button></div>';open_(h);},
   list:function(){var Y=yeCalc();if(!Y){open_('<p>読み込み中です。少し待ってから開いてください。</p><div class="btns"><button onclick="PK.close()">閉じる</button></div>');return;}
     var pl=st.pl||{},a=st.act[today];
-    var h='<h3>袋詰め一覧（ホワイトボード用）</h3><p>198円・398円・598円・980円の、日ごとに袋に詰める予定の数。<b>児玉バイパスの原料納品（398・598・980円）は入れない</b>（下の表）。ここで直して保存できます（「年末の過不足」の予定と同じ数）。今日の実績が入っていれば下に表示。</p>';
+    var h='<h3>袋詰め一覧（ホワイトボード用）</h3><p>198円・398円・598円・980円の、日ごとに袋に詰める予定の数。<b>原料納品（児玉バイパスの398・598・980円、坂戸千代田の798円）は入れない</b>（下の表）。ここで直して保存できます（「年末の過不足」の予定と同じ数）。今日の実績が入っていれば下に表示。</p>';
     h+='<table class="mt" style="width:100%"><tr><th>日</th>'+YK.map(function(k){return '<th>'+nm(k,20)+'</th>';}).join('')+'</tr>';
     for(var d=today;d<=30;d++){var dw=R[d]?R[d].w:'';h+='<tr'+(d===today?' style="background:#fff7d6"':'')+'><td>'+d+'（'+dw+'）'+(d===today?'<br><b>今日</b>':'')+'</td>';
       YK.forEach(function(k){var v=(pl[d]&&pl[d][k]!=null)?pl[d][k]:'';var ac=(d===today&&a)?(+((a.y||{})[k]||0)+(+((a.m||{})[k]||0))):null;
@@ -373,9 +374,9 @@ window.PK={
     h+='<tr><td>予定より<br><small>基準 '+YBASE0.at+'</small></td>'+YK.map(function(k){return '<td>'+diffTag(Y,k)+'</td>';}).join('')+'</tr>';
     h+='<tr><td>12/31の後</td>'+YK.map(function(k){var e=Math.round(Y[k].end);return '<td class="'+(e<0?'ng':'ok')+'">'+(e>0?'+':'')+e.toLocaleString('ja-JP')+'<br><small>1割残る '+(Y[k].end10>0?'+':'')+Math.round(Y[k].end10).toLocaleString('ja-JP')+'</small></td>';}).join('')+'</tr>';
     h+='<tr><td>朝に足りない日</td>'+YK.map(function(k){var b=Y[k].rows.filter(function(r){return r.before-r.out<0;}).map(function(r){return r.d+'日 '+f(r.out-Math.max(0,r.before));});return '<td class="'+(b.length?'ng':'')+'">'+(b.length?b.join('<br>'):'なし')+'</td>';}).join('')+'</tr></table>';
-    h+='<h3 style="margin-top:16px">原料納品（児玉バイパス）</h3><p>大ケースに並べて出す分。袋には詰めない。<b>納品する日</b>ごとの数（袋分）で、前の日に用意する。店から数を言われたらここを直して保存。上の袋詰めの計算は変わりません。</p><table class="mt" style="width:100%"><tr><th>納品日</th>'+RAWK.map(function(k){return '<th>'+nm(k,26)+'</th>';}).join('')+'<th>椎茸の量</th></tr>';
-    for(var e=Math.max(RAWFROM,today);e<=31;e++){var kg=0;h+='<tr><td>'+e+'（'+(R[e]?R[e].w:'木')+'）</td>'+RAWK.map(function(k){var v=rawOf(k,e);kg+=v*RAWG[k]/1000;return '<td><input inputmode="numeric" style="width:52px" id="rw'+e+'_'+k+'" value="'+v+'"></td>';}).join('')+'<td>約'+kg.toFixed(1)+'kg</td></tr>';}
-    h+='</table><p>椎茸の量は1袋分 398円195g・598円275g・980円510gで計算。</p>';
+    h+='<h3 style="margin-top:16px">原料納品（児玉バイパス・坂戸千代田）</h3><p>大ケースに並べて出す分。袋には詰めない。<b>納品する日</b>ごとの数（袋分）で、前の日に用意する。店から数を言われたらここを直して保存。上の袋詰めの計算は変わりません。</p><table class="mt" style="width:100%"><tr><th>納品日</th>'+RAWK.map(function(k){return '<th>'+nm(k,26)+'<br><small>'+(k==='798'?'千代田':'児玉')+'</small></th>';}).join('')+'<th>椎茸<br>の量</th></tr>';
+    for(var e=Math.max(RAWFROM,today);e<=31;e++){var kg=0;h+='<tr><td>'+e+'（'+(R[e]?R[e].w:'木')+'）</td>'+RAWK.map(function(k){var v=rawOf(k,e);kg+=v*RAWG[k]/1000;return '<td><input inputmode="numeric" style="width:42px" id="rw'+e+'_'+k+'" value="'+v+'"></td>';}).join('')+'<td>約'+kg.toFixed(1)+'kg</td></tr>';}
+    h+='</table><p>椎茸の量は1袋分 398円195g・598円275g・980円510g・798円415gで計算。</p>';
     h+='<div class="btns"><button class="s" onclick="PK.close()">閉じる</button><button onclick="PK.listSave()">保存して計算</button></div>';open_(h);},
   listSave:function(){st.pl=st.pl||{};for(var d=today;d<=30;d++)YK.forEach(function(k){var e=$('gl'+d+'_'+k);if(!e)return;st.pl[d]=st.pl[d]||{};if(e.value==='')delete st.pl[d][k];else st.pl[d][k]=+e.value;});
     for(var d2=RAWFROM;d2<=31;d2++)RAWK.forEach(function(k){var e=$('rw'+d2+'_'+k);if(!e)return;st.raw=st.raw||{};st.raw[d2]=st.raw[d2]||{};if(+e.value===RAW0[k][d2])delete st.raw[d2][k];else st.raw[d2][k]=+e.value||0;});
