@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261224-13">
+<meta name="sg-build" content="dec12-20261224-14">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -147,6 +147,62 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
 <script src="js/login.js"></script>
 <script src="js/irai12.js?v=29d"></script>
 <script>
+// 1番の見込みの割り振り（杉さん決定 2026-12-24・承認 21:37・指示 20261224-2140）。「年末の足りるか」と「これからの見込み」の両方がこれを使う。読むだけ。
+//   1つの面の1番＝床数×350g（月夜野も栄も同じ）。袋出しの LAG 日後から3日かけて刈る（1日目20%・2日目30%・3日目50%）
+//   進みが入ったら、残り（100%−進み）を3日のうちの残りの日に、割合の残りの比で割り振り直す（3日を過ぎていたら明日に全部）。今日入れた進みの分は今日刈った分
+//   刈る日を過ぎても0%の面は、明日から3日で20%・30%・50%。刈り始めた後なのに進みが1日以上変わらない面は stale（入力漏れかも）
+//   10日より前の袋出し・番手のある面・予約は数えない
+window.DEC12_KARI1 = (function () {
+  'use strict';
+  var CFG = {
+    LAG: 5, W: [0.2, 0.3, 0.5], Y1: 0.35, OLD: 10,
+    room: {}   // 部屋ごとに変えるとき：{ '寄居|<部屋の名前>': { LAG: 6, W: [0.2, 0.3, 0.5] } }（無い部屋は上の値）
+  };
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function shift(ymd, n) { var p = ymd.split('-').map(Number), x = new Date(p[0], p[1] - 1, p[2] + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
+  // rs＝[寄居の tanaList, 森林公園の tanaList]、td＝今日、end＝ここまで数える。kg は1床350g（大・中の9割はかけない）
+  function plan(rs, td, end) {
+    var by = {}, list = {}, ok = true, last = '', old = shift(td, -CFG.OLD), tm = shift(td, 1);
+    rs.forEach(function (t, si) {
+      if (!t || !t.ok || !Array.isArray(t.faces)) { ok = false; return; }
+      var site = si ? '森林公園' : '寄居';
+      t.faces.forEach(function (f) {
+        var pg = f.progress || {};
+        [f.at, pg.at].forEach(function (v) { if (v && String(v) > last) last = String(v); });
+        if (f.reserve || !f.date || f.ban || f.date < old) return;
+        var c = Number(f.count) || 0; if (!c) return;
+        var cf = CFG.room[site + '|' + (f.room || '')] || {}, lag = cf.LAG != null ? cf.LAG : CFG.LAG, W = cf.W || CFG.W;
+        var pct = pg.pct == null || pg.pct === '' ? 0 : Math.max(0, Math.min(100, Number(pg.pct) || 0));
+        var pAt = String(pg.pctAt || pg.at || '').slice(0, 10);
+        var S = shift(f.date, lag), days = W.map(function (w, k) { return shift(S, k); }), out = [], stale = false;
+        if (!pct) {
+          if (S < td) days = W.map(function (w, k) { return shift(tm, k); });   // 刈る日を過ぎても0% → 明日から3日
+          days.forEach(function (d, k) { out.push([d, c * W[k]]); });
+        } else {
+          var rem = c * (1 - pct / 100), from = pAt === td ? tm : td;
+          if (pAt === td) out.push([td, c * pct / 100]);   // 今日入れた進みの分は今日刈った分
+          else if (pct < 100) stale = true;                  // 刈り始めた後、進みが今日まで変わっていない
+          if (rem > 0) {
+            var ks = []; days.forEach(function (d, k) { if (d >= from) ks.push(k); });
+            var ws = ks.reduce(function (s, k) { return s + W[k]; }, 0);
+            if (ks.length && ws > 0) ks.forEach(function (k) { out.push([days[k], rem * W[k] / ws]); });
+            else out.push([tm, rem]);   // 3日を過ぎていた → 明日に全部
+          }
+        }
+        var key = f.date + '|' + site, L = list[key] || (list[key] = { date: f.date, site: site, beds: 0, pctBeds: {}, stale: 0, to: {} });
+        L.beds += c; if (pct) L.pctBeds[pct] = (L.pctBeds[pct] || 0) + c; if (stale) L.stale += c;
+        out.forEach(function (q) { if (q[0] > end || !q[1]) return; var v = q[1] * CFG.Y1; by[q[0]] = (by[q[0]] || 0) + v; L.to[q[0]] = (L.to[q[0]] || 0) + v; });
+      });
+    });
+    var arr = Object.keys(list).map(function (k) { return list[k]; }).filter(function (x) { return Object.keys(x.to).length; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.site < b.site ? -1 : 1; });
+    return { by: by, list: arr, ok: ok, last: last };
+  }
+  function note() { return '1床350g。袋出しの' + CFG.LAG + '日後から3日で ' + CFG.W.map(function (w) { return Math.round(w * 100) + '%'; }).join('・') + '。進みが入ったら残りを残りの日に割り振り直す（3日を過ぎていたら明日）。刈る日を過ぎても0%の面は明日から3日。今日入れた進みの分は今日刈った分'; }
+  return { CFG: CFG, plan: plan, note: note };
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var F = {"dates":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"],"harv":[100.8,155.4,139.3,128.3,52.5,294.6,355.2,96.2,250.2,145.2,40.2,40.2,236.2,326.9,319.9,39.9,144.9,39.9,39.9,235.9,354.9,165.9,39.9,144.9,39.9,95.9,235.9,39.9,39.9,0.0,0.0],"need":[86.3,95.1,87.3,88.9,146.1,141.2,90.3,88.7,93.4,87.4,85.8,146.9,143.9,87.6,88.1,95.9,88.7,84.4,144.1,146.8,99.9,97.9,96.0,86.8,123.0,194.2,250.7,313.2,346.1,508.4,405.9],"cnt":{"99":[320,465,320,315,385,400,320,330,450,325,310,410,365,345,315,460,325,325,385,375,320,340,445,350,315,325,600,770,800,1220,1110],"198":[470,460,480,480,610,590,490,470,460,460,470,630,590,460,490,470,490,440,590,630,480,460,470,460,610,840,1090,1370,1510,2360,2010],"398":[50,60,50,60,245,225,60,60,55,60,50,230,250,55,50,60,50,55,245,240,110,105,65,50,165,410,475,570,645,855,555],"598":[0,0,0,0,20,20,0,0,0,0,0,20,20,0,0,0,0,0,20,20,5,5,0,0,5,10,20,25,35,60,45],"360":[60,65,60,65,50,60,65,55,65,55,80,50,60,55,60,55,70,70,40,65,65,55,60,70,130,130,130,130,130,130,130],"980":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10,10,10],"798":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10]},"amt":[166240,184395,168220,173505,286365,279530,175980,169410,180920,166935,172450,286830,286015,166925,169705,182280,174295,166385,278805,292745,196890,189320,184585,170830,320525,505855,635930,785100,868520,1256910,996350],"kan":[0.0,155.4,122.85,104.3,52.5,254.45,315.0,56.0,210.0,105.0,0.0,0.0,196.0,287.0,280.0,0.0,105.0,0.0,0.0,196.0,315.0,126.0,0.0,105.0,0.0,56.0,196.0,0.0,0.0,0.0,0.0],"ownPlan":{"2026-11-22":168,"2026-11-23":168,"2026-11-26":55,"2026-11-28":80,"2026-12-01":134,"2026-12-02":134,"2026-12-03":134,"2026-12-04":134,"2026-12-05":134,"2026-12-06":134,"2026-12-07":134,"2026-12-08":134,"2026-12-09":133,"2026-12-10":133,"2026-12-11":133,"2026-12-12":133,"2026-12-13":133,"2026-12-14":133,"2026-12-15":133,"2026-12-16":133,"2026-12-17":133,"2026-12-18":133,"2026-12-19":133,"2026-12-20":133,"2026-12-21":133,"2026-12-22":133,"2026-12-23":133,"2026-12-24":133},"ownG":0.3,"lag":5,"ownMap":{"2026-12-01":["2026-11-22","2026-11-23"],"2026-12-03":["2026-11-26"],"2026-12-04":["2026-11-28"],"2026-12-06":["2026-12-01"],"2026-12-07":["2026-12-02"],"2026-12-08":["2026-12-03"],"2026-12-09":["2026-12-04"],"2026-12-10":["2026-12-05"],"2026-12-11":["2026-12-06"],"2026-12-12":["2026-12-07"],"2026-12-13":["2026-12-08"],"2026-12-14":["2026-12-09"],"2026-12-15":["2026-12-10"],"2026-12-16":["2026-12-11"],"2026-12-17":["2026-12-12"],"2026-12-18":["2026-12-13"],"2026-12-19":["2026-12-14"],"2026-12-20":["2026-12-15"],"2026-12-21":["2026-12-16"],"2026-12-22":["2026-12-17"],"2026-12-23":["2026-12-18"],"2026-12-24":["2026-12-19"],"2026-12-25":["2026-12-20"],"2026-12-26":["2026-12-21"],"2026-12-27":["2026-12-22"],"2026-12-28":["2026-12-23"],"2026-12-29":["2026-12-24"]}};
@@ -201,7 +257,7 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
   // 一度読んだ数はスマホに覚えておく（10日より前の日は、覚えている数より減らさない）。
   // 昨日までは記録の数（無ければ0）、今日は記録があればその数、明日からは決めた数のまま。月夜野の分は入荷の予定のまま
   var OWN_LS = 'sg.dec12.ownSeen';
-  var ownAct = {}, ownState = 'busy';
+  var ownAct = {}, ownState = 'busy', futK = null;
   try { ownAct = JSON.parse(localStorage.getItem(OWN_LS) || '{}') || {}; } catch (e) { ownAct = {}; }
   function shift(ymd, n) { var p = ymd.split('-').map(Number), x = new Date(p[0], p[1] - 1, p[2] + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
   // 2026-12-06 11:37 杉さん：培養舎に残っている約3,200床（12/1〜24の決めた数の合計）は12/24までに必ず全部出す。
@@ -238,6 +294,7 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
     ownState = 'busy';
     if (M) { if (M.own) ownAct = M.own; ownState = 'ok'; calcHarv(); return Promise.resolve(); }
     return Promise.all(['yorii', 'shinrin'].map(function (site) { return runApi('tanaList', { site: site }); })).then(function (rs) {
+      futK = window.DEC12_KARI1.plan(rs, today, '2026-12-31');   // これからの見込み（年末の足りるかと同じ割り振り）
       var cur = {};
       rs.forEach(function (r) {
         if (!r || !r.ok || !Array.isArray(r.faces)) throw new Error('読めません');
@@ -248,7 +305,7 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
       Object.keys(cur).forEach(function (d) { next[d] = d < old10 ? Math.max(next[d] || 0, cur[d]) : cur[d]; });
       ownAct = next; ownState = 'ok';
       try { localStorage.setItem(OWN_LS, JSON.stringify(ownAct)); } catch (e) {}
-    }).catch(function () { ownState = 'err'; }).then(function () { calcHarv(); drawHarv(harvErr ? '通信できませんでした' : ''); });
+    }).catch(function () { ownState = 'err'; if (!futK) futK = { ok: false, by: {} }; }).then(function () { calcHarv(); drawHarv(harvErr ? '通信できませんでした' : ''); });
   }
   calcHarv();
   function drawHarv(err) {
@@ -272,8 +329,13 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
     $('h2T').innerHTML = r2.join('') || '<tr><td colspan="4" class="wait">12/2から出ます</td></tr>';
     $('h2A').textContent = n2 ? kg(c2) + ' kg' : '–';
     $('h12A').textContent = n2 || n ? kg(c1all + c2) + ' kg' : '–';
+    // これからの見込み：棚の面ごとに3日で割り振った1番（DEC12_KARI1）。累計は昨日までの見込み（上の表）に足す
     var fut = F.dates.filter(function (d) { return d >= today; }), cumF = F.harv.slice(0, idx(fut[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
-    $('hFut').innerHTML = fut.map(function (d) { var i = idx(d); cumF += F.harv[i]; return '<tr class="' + (d >= '2026-12-25' ? 'after' : '') + '"><td>' + md(d) + '</td><td>' + kg(F.harv[i]) + '</td><td>' + kg(cumF) + '</td><td>' + kg(F.need[i]) + '</td></tr>'; }).join('');
+    var futOK = futK && futK.ok;
+    $('hFut').innerHTML = (futK && !futK.ok ? '<tr><td colspan="4" class="minus">棚を読めなかったので、前の見込み（決めた数）で出しています</td></tr>' : '') + fut.map(function (d) {
+      var i = idx(d), v = futOK ? (futK.by[d] || 0) : F.harv[i]; cumF += v;
+      return '<tr class="' + (d >= '2026-12-25' ? 'after' : '') + '"><td>' + md(d) + '</td><td>' + (futK ? kg(v) : '<span class="wait">読込中</span>') + '</td><td>' + (futK ? kg(cumF) : '') + '</td><td>' + kg(F.need[i]) + '</td></tr>'; }).join('') +
+      '<tr><td colspan="4" class="sm" style="white-space:normal;text-align:left">' + window.DEC12_KARI1.note() + '（大・中の9割はかけない）。棚の記録から計算</td></tr>';
     $('hF').textContent = n ? kg(cf) : '–'; $('hA').textContent = n ? kg(ca) : '–'; $('hD').innerHTML = n ? sg(ca - cf, kg) + '<span class="sm"> kg</span>' : '–';
     var mF = F.harv.reduce(function (s, v) { return s + v; }, 0);
     $('hNote').innerHTML = (err ? '<span class="minus">刈り取り記録を読めませんでした：' + err + '</span><br>' : '') +
@@ -511,7 +573,7 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
 (function () {
   'use strict';
   var GENBA_EXTRA_KG = 250;   // 森林公園の未計量（kg）。消費されたら杉さんの指示で 0 にする
-  var Y1 = 0.35, LMR = 0.9, LAG = 7;   // 1番 1床350g・大中は9割・袋出しの7日後に刈る
+  var LMR = 0.9;   // 大中は9割（1番の割り振りは上の DEC12_KARI1）
   var REQ = ['198', '398', '598', '980', '798'];
   var GW = { '198': 0.105, '398': 0.195, '598': 0.295, '980': 0.510, '798': 0.415 };
   var NMK = { '198': '258円（198円）', '398': '498円（398円）', '598': '598円（698円）', '980': '980円', '798': '798円' };
@@ -590,27 +652,8 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
       at.pack = p.receivedAt || '';
     } else warn.push('袋詰め在庫を読めませんでした（0として計算）');
     var stockKg = 0; if (stock) REQ.forEach(function (k) { stockKg += stock[k].kg; });
-    // ---- これから刈る1番（棚。袋出しの7日後。進みがあれば残りだけ。刈る日を過ぎて残っている分は明日・明後日に半分ずつ）
-    var harvBy = {}, list = {}, tanaOK = true, lastTana = '', old = shift(td, -10);
-    [r[0], r[1]].forEach(function (t, si) {
-      if (!t || !t.ok || !Array.isArray(t.faces)) { tanaOK = false; return; }
-      var site = si ? '森林公園' : '寄居';
-      t.faces.forEach(function (f) {
-        var pg = f.progress || {};
-        [f.at, pg.at].forEach(function (v) { if (v && String(v) > lastTana) lastTana = String(v); });
-        if (f.reserve || !f.date || f.ban || f.date < old) return;   // 1番だけ（番手のある面・10日より前は数えない）
-        var c = Number(f.count) || 0; if (!c) return;
-        var pct = pg.pct == null || pg.pct === '' ? null : Number(pg.pct);
-        var rem = c * (1 - (pct || 0) / 100), H = shift(f.date, LAG), plan = [];
-        if (H > td) plan.push([H, rem]);
-        else if (H === td) plan.push([td, rem]);
-        else plan.push([shift(td, 1), rem / 2], [shift(td, 2), rem / 2]);
-        if (pct && String(pg.pctAt || pg.at || '').slice(0, 10) === td) plan.push([td, c * pct / 100]);   // 今日入れた進みの分は今日刈った分
-        var key = f.date + '|' + site, L = list[key] || (list[key] = { date: f.date, site: site, beds: 0, rem: 0, pctN: 0, to: {} });
-        L.beds += c; L.rem += rem; if (pct != null) L.pctN += c;
-        plan.forEach(function (q) { if (q[0] > END || !q[1]) return; harvBy[q[0]] = (harvBy[q[0]] || 0) + q[1] * Y1; L.to[q[0]] = (L.to[q[0]] || 0) + q[1] * Y1; });
-      });
-    });
+    // ---- これから刈る1番（棚。割り振りは上の DEC12_KARI1＝「これからの見込み」と同じ計算）
+    var KP = window.DEC12_KARI1.plan([r[0], r[1]], td, END), harvBy = KP.by, tanaOK = KP.ok, lastTana = KP.last;
     if (!tanaOK) warn.push('棚を読めませんでした（これから刈る1番が入っていません）');
     at.tana = lastTana;
     // ---- 店の在庫（必須の商品）
@@ -673,11 +716,14 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
     h.push('<h4>使える量 ' + kg(supTot) + 'kg ＝ 袋詰め在庫 ' + kg(stockKg) + ' ＋ これから刈る1番 ' + kg(harvTot) + ' ＋ 未計量 ' + kg(GENBA_EXTRA_KG * LMR) + '</h4>');
     if (stock) h.push('<table><thead><tr><th>袋詰め在庫</th><th>袋</th><th>kg</th></tr></thead><tbody>' + REQ.map(function (k) { return '<tr><td>' + NMK[k] + '</td><td>' + num(stock[k].n) + '</td><td>' + kg(stock[k].kg) + '</td></tr>'; }).join('') +
       '</tbody></table><div class="sm">寄居＋森林公園。' + (todayShipped ? '今日の納品を引いた後' : '今日の納品はまだ日報に無いので引く前（今日の必要量を数えています）') + '・今日の袋詰めの前。99円・298円・大袋は入れない</div>');
-    var L = Object.keys(list).map(function (k) { return list[k]; }).filter(function (x) { return Object.keys(x.to).length; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.site < b.site ? -1 : 1; });
-    h.push('<table><thead><tr><th>袋出し</th><th>床</th><th>進み</th><th>刈る日</th><th>kg(大中)</th></tr></thead><tbody>' + L.map(function (x) {
+    var L = KP.list;
+    h.push('<table class="kari1"><thead><tr><th>袋出し</th><th>床</th><th>進み</th><th>刈る日ごとの kg</th><th>大中</th></tr></thead><tbody>' + L.map(function (x) {
       var to = Object.keys(x.to).sort(), k9 = to.reduce(function (s, d) { return s + x.to[d]; }, 0) * LMR;
-      return '<tr><td>' + md(x.date).replace(/（.）/, '') + ' ' + x.site + '</td><td>' + num(x.beds) + '</td><td>' + (x.pctN ? '残り' + num(x.rem) + '床' : 'なし') + '</td><td>' + to.map(function (d) { return d.slice(5).replace('-', '/').replace(/^0/, ''); }).join('・') + '</td><td>' + kg(k9) + '</td></tr>';
-    }).join('') + '</tbody></table><div class="sm">1床350g×0.9。袋出しの7日後に刈る。進みが入った面は残りだけ。刈る日を過ぎて残っている面は明日・明後日に半分ずつ。今日入れた進みの分は今日刈った分。番手のある面・10日より前の袋出しは数えない</div>');
+      var pk = Object.keys(x.pctBeds).sort(function (a, b) { return b - a; });
+      var pc = pk.length ? pk.map(function (p) { return p + '%' + (x.pctBeds[p] < x.beds ? '<span class="sm">(' + num(x.pctBeds[p]) + ')</span>' : ''); }).join('<br>') : 'なし';
+      if (x.stale) pc += '<br><span class="sm" style="color:#c0392b">進みの入力漏れかも</span>';
+      return '<tr><td>' + md(x.date).replace(/（.）/, '') + '<br><span class="sm">' + x.site + '</span></td><td>' + num(x.beds) + '</td><td>' + pc + '</td><td>' + to.map(function (d) { return d.slice(5).replace('-', '/').replace(/^0/, '') + ' ' + kg(x.to[d]); }).join('<br>') + '</td><td>' + kg(k9) + '</td></tr>';
+    }).join('') + '</tbody></table><div class="sm">' + window.DEC12_KARI1.note() + '。大中＝合計×0.9。進みの（ ）はその進みの床数。番手のある面・10日より前の袋出しは数えない</div>');
     h.push('<div>未計量（森林公園）' + num(GENBA_EXTRA_KG) + 'kg×0.9＝' + kg(GENBA_EXTRA_KG * LMR) + 'kg（画面の設定 GENBA_EXTRA_KG。使い切ったら0にします）</div>');
     h.push('<h4>必要量 ' + kg(needTot - storeUsed) + 'kg ＝ 依頼数 ' + kg(needTot) + ' − 店の在庫 ' + kg(storeUsed) + '</h4>');
     h.push('<table><thead><tr><th>日付</th><th>商品（袋×g）</th><th>ハーズ</th><th>計</th></tr></thead><tbody>' + needDet.map(function (x) {
