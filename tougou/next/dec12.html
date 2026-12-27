@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261224-14">
+<meta name="sg-build" content="dec12-20261227-1">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -70,6 +70,7 @@ tr.det .dt th{padding:2px 4px;font-size:10.5px}
 tr.det .dt td{padding:3px 4px;text-align:right;white-space:nowrap;border-bottom:1px solid #eee6d6;font-size:12px}
 tr.det .dt td:first-child,tr.det .dt th:first-child{text-align:left}
 tr.det .dt tr.tot td{font-weight:900;border-top:1.5px solid #c9c2b2;border-bottom:0}
+tr.det .dt tr.psub td{color:#6c6c70;font-size:11px;border-bottom:1px dotted #eee6d6}
 tr.det .dtn{font-size:11px;color:#6c6c70;margin-top:4px;line-height:1.5;white-space:normal}
 .rt{font-size:10.5px;font-weight:700;white-space:nowrap}.rt.lo{color:#c0392b}.rt.hi{color:#1e7a48}
 .rst{font-size:11.5px;line-height:1.7;margin-top:6px;white-space:normal}
@@ -135,7 +136,7 @@ tr.mon td{font-weight:900;border-top:1.5px solid #c9c2b2;font-size:11.5px;paddin
   </div>
   <div class="note" id="sNote"></div>
   <table><thead><tr><th>商品</th><th>見込み</th><th>実績</th><th>差</th><th>比</th></tr></thead><tbody id="pT"></tbody></table>
-  <div class="note">点数の累計（昨日まで）。値段でくくっています（99円＝150円未満、198円＝178〜258円、398円＝280〜549円、598円以上＝550〜749円、大袋＝360円・380円）。日の行を押すと、その日の値段ごとの販売数と金額が出ます。</div>
+  <div class="note">点数の累計（昨日まで）。商品ごと（日報シートの「値段の読み替え」で 258円・238円→198円、498円→398円、698円→598円、360円・380円→大袋。298円は別の商品）。日の行を押すと、その日の商品ごとの販売数（下に値段ごとの点数と金額）が出ます。</div>
   <table><thead><tr><th>日付</th><th>見込み</th><th>実績</th><th>差</th><th>累計の差</th></tr></thead><tbody id="sT"></tbody></table>
   <details class="fut"><summary>これからの見込み（今日〜12/31）</summary>
     <table><thead><tr><th>日付</th><th>見込み</th><th>見込みの累計</th></tr></thead><tbody id="sFut"></tbody></table>
@@ -203,14 +204,64 @@ window.DEC12_KARI1 = (function () {
 })();
 </script>
 <script>
+// 値段の読み替え（2026-12-27 杉さん承認 17:37・指示 20261227-1740）。値段ではなく商品ごとに数える。
+// 決まりは日報シートのタブ「値段の読み替え」・Cloud Run nippo.py（nedan_product・zaiko_by_product）と同じ：
+//   店の指定の行が先 → 全店の行。表に無い定番4値段（臨# なし）はその値段。表に無い「臨#」の販売数は 198（無ければ258）で割り切れれば 198円の商品に 値段÷198×点数 袋。
+//   それ以外は数に入れず注意を出す。表は getYaokoZaiko の nedan.map（無い間は前に読めた表 → 既定の表）、今の値段は nedan.ima
+window.SG_NEDAN = (function () {
+  var LS = 'sg.dec12.nedan';
+  var DEF = { '': { 99: '99', 198: '198', 258: '198', 238: '198', 178: '198', 188: '198', 189: '198', 158: '198', 398: '398', 498: '398', 598: '598', 698: '598',
+                    298: '298', 350: '大袋', 360: '大袋', 380: '大袋', 980: '980', 798: '798', 2000: '贈答用' } };
+  var ST4 = { 99: 1, 198: 1, 398: 1, 598: 1 }, BASES = [198, 258];
+  var S = { map: DEF, ima: [], src: '既定の表' }, subs = [];
+  try { var c = JSON.parse(localStorage.getItem(LS) || 'null'); if (c && c.map && c.map['']) { S.map = c.map; S.ima = c.ima || []; S.src = '前に読めた表'; } } catch (e) {}
+  function prod(store, price) {
+    var st = String(store || ''), ks = [st, st.replace('ヤオコー', '').replace('店', ''), ''];
+    for (var i = 0; i < ks.length; i++) { var d = S.map[ks[i]]; if (d && d[price] != null && d[price] !== '') return String(d[price]); }
+    return null;
+  }
+  // 値段 → { k: 商品（null＝未登録）, mul: 1点が何袋か }。rin＝臨# のラベル、sales＝販売数（まとめ計上の割り算は販売数だけ）
+  function read(store, price, rin, sales) {
+    var k = prod(store, price);
+    if (k == null && !rin && ST4[price]) k = String(price);
+    if (k != null) return { k: k, mul: 1 };
+    if (rin && sales) { var b = BASES.filter(function (x) { return price > 0 && price % x === 0; })[0]; if (b) return { k: '198', mul: price / b, per: b }; }
+    return { k: null, mul: 0 };
+  }
+  // 今の値段（全店の行で、開始日が d 以前の一番新しいもの）
+  function ima(k, d) {
+    var best = null;
+    (S.ima || []).forEach(function (x) { if (String(x.product) === k && !x.store && (!x.from || x.from <= d) && (!best || String(x.from || '') >= String(best.from || ''))) best = x; });
+    return best ? +best.price : null;
+  }
+  // 見出し：「198円（今は258円）」。大袋は「大袋（今は380円）」
+  function label(k, d) {
+    var base = /^\d+$/.test(k) ? k + '円' : k, p = ima(k, d);
+    return p && String(p) !== k ? base + '（今は' + p + '円）' : base;
+  }
+  function update(z) {
+    var n = z && z.nedan; if (!n) return;
+    var ch = false;
+    if (n.map && n.map[''] && !n.error) { ch = JSON.stringify(n.map) !== JSON.stringify(S.map); S.map = n.map; S.src = '読み替え表'; }
+    if (n.ima && n.ima.length) { ch = ch || JSON.stringify(n.ima) !== JSON.stringify(S.ima); S.ima = n.ima; }
+    try { localStorage.setItem(LS, JSON.stringify({ map: S.map, ima: S.ima })); } catch (e) {}
+    if (ch) subs.forEach(function (f) { try { f(); } catch (e) {} });
+  }
+  return { read: read, label: label, ima: ima, update: update, on: function (f) { subs.push(f); }, src: function () { return S.src; } };
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var F = {"dates":["2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-19","2026-12-20","2026-12-21","2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28","2026-12-29","2026-12-30","2026-12-31"],"harv":[100.8,155.4,139.3,128.3,52.5,294.6,355.2,96.2,250.2,145.2,40.2,40.2,236.2,326.9,319.9,39.9,144.9,39.9,39.9,235.9,354.9,165.9,39.9,144.9,39.9,95.9,235.9,39.9,39.9,0.0,0.0],"need":[86.3,95.1,87.3,88.9,146.1,141.2,90.3,88.7,93.4,87.4,85.8,146.9,143.9,87.6,88.1,95.9,88.7,84.4,144.1,146.8,99.9,97.9,96.0,86.8,123.0,194.2,250.7,313.2,346.1,508.4,405.9],"cnt":{"99":[320,465,320,315,385,400,320,330,450,325,310,410,365,345,315,460,325,325,385,375,320,340,445,350,315,325,600,770,800,1220,1110],"198":[470,460,480,480,610,590,490,470,460,460,470,630,590,460,490,470,490,440,590,630,480,460,470,460,610,840,1090,1370,1510,2360,2010],"398":[50,60,50,60,245,225,60,60,55,60,50,230,250,55,50,60,50,55,245,240,110,105,65,50,165,410,475,570,645,855,555],"598":[0,0,0,0,20,20,0,0,0,0,0,20,20,0,0,0,0,0,20,20,5,5,0,0,5,10,20,25,35,60,45],"360":[60,65,60,65,50,60,65,55,65,55,80,50,60,55,60,55,70,70,40,65,65,55,60,70,130,130,130,130,130,130,130],"980":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10,10,10],"798":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,10]},"amt":[166240,184395,168220,173505,286365,279530,175980,169410,180920,166935,172450,286830,286015,166925,169705,182280,174295,166385,278805,292745,196890,189320,184585,170830,320525,505855,635930,785100,868520,1256910,996350],"kan":[0.0,155.4,122.85,104.3,52.5,254.45,315.0,56.0,210.0,105.0,0.0,0.0,196.0,287.0,280.0,0.0,105.0,0.0,0.0,196.0,315.0,126.0,0.0,105.0,0.0,56.0,196.0,0.0,0.0,0.0,0.0],"ownPlan":{"2026-11-22":168,"2026-11-23":168,"2026-11-26":55,"2026-11-28":80,"2026-12-01":134,"2026-12-02":134,"2026-12-03":134,"2026-12-04":134,"2026-12-05":134,"2026-12-06":134,"2026-12-07":134,"2026-12-08":134,"2026-12-09":133,"2026-12-10":133,"2026-12-11":133,"2026-12-12":133,"2026-12-13":133,"2026-12-14":133,"2026-12-15":133,"2026-12-16":133,"2026-12-17":133,"2026-12-18":133,"2026-12-19":133,"2026-12-20":133,"2026-12-21":133,"2026-12-22":133,"2026-12-23":133,"2026-12-24":133},"ownG":0.3,"lag":5,"ownMap":{"2026-12-01":["2026-11-22","2026-11-23"],"2026-12-03":["2026-11-26"],"2026-12-04":["2026-11-28"],"2026-12-06":["2026-12-01"],"2026-12-07":["2026-12-02"],"2026-12-08":["2026-12-03"],"2026-12-09":["2026-12-04"],"2026-12-10":["2026-12-05"],"2026-12-11":["2026-12-06"],"2026-12-12":["2026-12-07"],"2026-12-13":["2026-12-08"],"2026-12-14":["2026-12-09"],"2026-12-15":["2026-12-10"],"2026-12-16":["2026-12-11"],"2026-12-17":["2026-12-12"],"2026-12-18":["2026-12-13"],"2026-12-19":["2026-12-14"],"2026-12-20":["2026-12-15"],"2026-12-21":["2026-12-16"],"2026-12-22":["2026-12-17"],"2026-12-23":["2026-12-18"],"2026-12-24":["2026-12-19"],"2026-12-25":["2026-12-20"],"2026-12-26":["2026-12-21"],"2026-12-27":["2026-12-22"],"2026-12-28":["2026-12-23"],"2026-12-29":["2026-12-24"]}};
   window.DEC12_F = F;   // 年末の足りるか（下の別の script）が読む
   var GAS = 'https://script.google.com/macros/s/AKfycbxGqsjIbO9PDjUpf2EWRD8AkVvYc7V77OJrh7h_PZCqtuV4aUL7NYz83VsNc5lY6sXONw/exec';
-  var KEYS = ['99', '198', '398', '598', '980', '798', '360'];
-  var NAME = { '99': '99円', '198': '198円（258円）', '398': '398円（498円）', '598': '598円以上', '980': '980円', '798': '798円', '360': '大袋 360円（380円）' };
-  var ORDER = ['99', '198', '398', '598', '798', '980', '360'];   // 押したときの並び（値段の順、大袋は最後）
+  var KEYS = ['99', '198', '398', '598', '980', '798', '360'];   // 見込み（F.cnt）のくくり。'360'＝大袋
+  var ORDER = ['99', '198', '398', '298', '598', '798', '980', '360'];   // 押したときの並び（値段の順、大袋は最後。表にある他の商品はその後）
+  var N = window.SG_NEDAN;
+  function keyOfProd(k) { return k === '大袋' ? '360' : k; }   // 商品（読み替え表の名前）→ この画面のくくり
+  function nm(k, d) { return N.label(k === '360' ? '大袋' : k, d || today); }   // 見出し「198円（今は258円）」
+  function order(ks) { var o = ORDER.filter(function (k) { return ks.indexOf(k) >= 0; }); ks.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
   var PRICE = { '99': 99, '198': 198, '398': 398, '598': 598, '980': 980, '798': 798, '360': 360 };
   var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   var M = window.DEC12_MOCK || null;   // 手元の試験だけが使う差し替え口
@@ -234,18 +285,9 @@ window.DEC12_KARI1 = (function () {
   function idx(d) { return F.dates.indexOf(d); }
   function amtF(i) { return F.amt[i]; }
   function cntF(k, i) { return (F.cnt[k] || [])[i] || 0; }
-  // 見込み比を出す商品（2026-12-24 18:32 杉さん）：198円/258円・398円/498円・598円・980円 だけ。99円・298円・798円・大袋は出さない
+  // 見込み比を出す商品（2026-12-24 18:32 杉さん）：198円・398円・598円・980円 の商品だけ。99円・298円・798円・大袋は出さない
+  // 値段 → 商品は読み替え表（上の SG_NEDAN。2026-12-27 までの値段の範囲 priceKey は廃止）
   var RKEYS = { '198': 1, '398': 1, '598': 1, '980': 1 };
-  function isR(p) { return p !== 298 && !!RKEYS[priceKey(p)]; }
-  function priceKey(p) {
-    if (p === 350 || p === 360 || p === 380) return '360';   // 大袋（値上げの途中 360→380円）
-    if (p < 150) return '99';
-    if (p < 280) return '198';
-    if (p < 550) return '398';
-    if (p < 750) return '598';
-    if (p < 900) return '798';
-    return '980';
-  }
 
   // ---------------------------------------------------------------- 収量（刈り取り記録）
   var harv = {};   // date -> {s1, s2, c}
@@ -392,6 +434,7 @@ window.DEC12_KARI1 = (function () {
 
   // ---------------------------------------------------------------- ヤオコーの売上（日報の getDayData）
   var sales = {};   // date -> {amt, cnt:{key:n}} / null＝販売数がまだ無い
+  var salesRaw = {};   // date -> 日報の stores（読み替え表が届いたら数え直す）
   var cbN = 0;
   function jsonp(url) {
     return new Promise(function (ok, ng) {
@@ -405,7 +448,9 @@ window.DEC12_KARI1 = (function () {
     });
   }
   function parseDay(stores) {
-    var out = { amt: 0, cnt: {}, byP: {}, calc: 0, byS: {}, rN: 0 }, any = false;   // byS＝店ごとの販売数の合計・rN＝全店の合計（どちらも見込み比の商品だけ）   // byP＝その日の値段ごとの販売数（全店の合計）、calc＝販売数×値段の合計
+    // cnt＝商品ごとの袋数・byP＝{'商品|値段': {k, p, n＝点数, f＝袋数}}（全店の合計）・um＝{値段: 点数}（表に無い値段。数に入れない）
+    // byS＝店ごとの販売数の合計・rN＝全店の合計（どちらも見込み比の商品だけ）、calc＝販売数×値段の合計
+    var out = { amt: 0, cnt: {}, byP: {}, calc: 0, byS: {}, rN: 0, um: {} }, any = false;
     Object.keys(stores || {}).forEach(function (name) {
       if (name.indexOf('ヤオコー') !== 0) return;
       var items = (stores[name] && stores[name].items) || [];
@@ -414,15 +459,17 @@ window.DEC12_KARI1 = (function () {
       items.forEach(function (it) { if (/^売上金額/.test(String(it.label || '')) && it.value !== '' && it.value != null && !isNaN(+it.value)) yen = +it.value; });
       var calc = 0;
       items.forEach(function (it) {
-        var m = /^販売数_(?:臨#)?¥(\d+)/.exec(String(it.label || ''));
+        var m = /^販売数_(臨#)?¥(\d+)/.exec(String(it.label || ''));
         if (!m || it.value === '' || it.value == null) return;
         var n = parseInt(it.value, 10); if (!(n >= 0)) return;
-        var p = parseInt(m[1], 10), k = priceKey(p);
+        var p = parseInt(m[2], 10), rd = N.read(name, p, !!m[1], true), k = rd.k == null ? null : keyOfProd(rd.k);
         any = true;
-        out.cnt[k] = (out.cnt[k] || 0) + n;
-        out.byP[p] = (out.byP[p] || 0) + n;
-        if (isR(p)) { out.byS[name] = (out.byS[name] || 0) + n; out.rN += n; }   // 見込み比の商品だけ
         calc += n * p;
+        if (k == null) { if (n) out.um[p] = (out.um[p] || 0) + n; return; }
+        var f = n * rd.mul, bk = k + '|' + p, b = out.byP[bk] || (out.byP[bk] = { k: k, p: p, n: 0, f: 0 });
+        b.n += n; b.f += f;
+        out.cnt[k] = (out.cnt[k] || 0) + f;
+        if (RKEYS[k]) { out.byS[name] = (out.byS[name] || 0) + f; out.rN += f; }   // 見込み比の商品だけ
       });
       out.calc += calc;
       if (yen != null) any = true;
@@ -434,26 +481,33 @@ window.DEC12_KARI1 = (function () {
   // byP＝{値段:販売数}、fc＝{くくり:見込み}、amt＝エスマルシェの売上金額、calc＝販売数×値段の合計
   // 見込み比（販売数÷依頼数）。100%未満は赤・以上は緑（2026-12-24）
   function rt(a, f) { if (!f) return ''; var r = Math.round(a / f * 100); return '<span class="rt ' + (r < 100 ? 'lo' : 'hi') + '">' + r + '%</span>'; }
-  function detTable(byP, fc, amt, calc, withR) {
+  // 商品の行（太字・販売数は商品の袋数の合計）の下に、値段ごとの行（その日の値段のまま・点数と金額）。値段が商品と同じ1つだけなら下の行は出さない
+  function detTable(byP, fc, amt, calc, withR, d, um) {
     var body = [], tn = 0, tf = 0, rn = 0, rf = 0;   // rn・rf＝見込み比の商品だけの販売数・見込み
-    ORDER.forEach(function (k) {
-      var ps = Object.keys(byP || {}).map(Number).filter(function (p) { return priceKey(p) === k && byP[p]; }).sort(function (a, b) { return a - b; });
+    var bs = Object.keys(byP || {}).map(function (x) { return byP[x]; });
+    var ks = order(KEYS.filter(function (k) { return fc[k]; }).concat(bs.filter(function (b) { return b.n; }).map(function (b) { return b.k; })));
+    ks.forEach(function (k) {
+      var ps = bs.filter(function (b) { return b.k === k && b.n; }).sort(function (a, b) { return a.p - b.p; });
       var f = fc[k] || 0, wr = withR && RKEYS[k];
       if (!ps.length && !f) return;
       tf += f;
       if (RKEYS[k]) rf += f;
-      if (!ps.length) { body.push('<tr><td>' + NAME[k] + '</td><td>0</td><td></td><td>' + num(f) + (wr ? ' ' + rt(0, f) : '') + '</td></tr>'); return; }
-      var gn = ps.reduce(function (a, p) { return a + (isR(p) ? byP[p] : 0); }, 0);   // 298円は数えない
+      var gn = ps.reduce(function (a, b) { return a + b.f; }, 0), gy = ps.reduce(function (a, b) { return a + b.n * b.p; }, 0);
       if (RKEYS[k]) rn += gn;
-      var fi = Math.max(0, ps.findIndex(isR));   // 見込みは298円でない行の横に
-      ps.forEach(function (p, j) {
-        tn += byP[p];
-        body.push('<tr><td>' + (k === '360' ? '大袋 ' : '') + p + '円</td><td>' + num(byP[p]) + '</td><td class="sm">' + yen(byP[p] * p) + '</td><td>' + (j === fi ? num(f) + (wr ? ' ' + rt(gn, f) : '') : '') + '</td></tr>');
+      tn += gn;
+      body.push('<tr class="pr"><td><b>' + nm(k, d) + '</b></td><td><b>' + num(gn) + '</b></td><td class="sm">' + (ps.length ? yen(gy) : '') + '</td><td>' + (f || KEYS.indexOf(k) >= 0 ? num(f) + (wr ? ' ' + rt(gn, f) : '') : '') + '</td></tr>');   // 見込みの無い商品（298円など）は空欄
+      if (ps.length > 1 || (ps.length && (String(ps[0].p) !== (k === '360' ? '' : k) || ps[0].f !== ps[0].n))) ps.forEach(function (b) {
+        body.push('<tr class="psub"><td>　' + b.p + '円' + (b.f !== b.n ? '<span class="sm">（' + num(b.f) + '袋に）</span>' : '') + '</td><td>' + num(b.n) + '</td><td class="sm">' + yen(b.n * b.p) + '</td><td></td></tr>');
       });
+    });
+    Object.keys(um || {}).forEach(function (p) {
+      body.push('<tr class="psub"><td><span class="minus">' + p + '円（表に無い）</span></td><td>' + num(um[p]) + '</td><td class="sm">' + yen(um[p] * p) + '</td><td></td></tr>');
     });
     var h = '<table class="dt"><thead><tr><th>商品</th><th>販売数</th><th>金額</th><th>見込み</th></tr></thead><tbody>' + body.join('') +
       '<tr class="tot"><td>合計</td><td>' + num(tn) + '</td><td class="sm">' + yen(calc) + '</td><td>' + num(tf) + '</td></tr></tbody></table>' +
-      (withR && rf ? '<div class="dtn">見込み比（198円/258円・398円/498円・598円（698円）・980円 の合計）' + rt(rn, rf) + ' <span class="sm">' + num(rn) + '/' + num(rf) + '</span>。99円・298円・798円・大袋は入れない。</div>' : '');
+      '<div class="dtn">販売数は商品ごとの袋数（値段の読み替え表で 258円・238円 などを 198円の商品に合算。まとめ計上〈例 3,960円×1〉は 198円で割った袋数）。' +
+      (Object.keys(um || {}).length ? '<span class="minus">読み替え表に無い値段は数に入れていません（金額には入れています）。</span>' : '') + '</div>' +
+      (withR && rf ? '<div class="dtn">見込み比（198円・398円・598円・980円 の商品の合計）' + rt(rn, rf) + ' <span class="sm">' + num(rn) + '/' + num(rf) + '</span>。99円・298円・798円・大袋は入れない。</div>' : '');
     var gap = Math.round(amt - calc);
     h += '<div class="dtn">金額＝販売数×値段（税抜）。' + (gap === 0 ? '売上（エスマルシェの売上金額）と一致。'
       : '売上（エスマルシェの売上金額）' + yen(amt) + 'との差 ' + sg(gap, yen) + '（値引き・見切りの分など）。') + '</div>';
@@ -464,20 +518,23 @@ window.DEC12_KARI1 = (function () {
     var I = window.SG_IRAI12; if (!I) return '';
     var j = I.dates.indexOf(d); if (j < 0) return '';
     var list = I.st.filter(function (x) { return x.nm; }).map(function (x) {
-      var f = x.it.reduce(function (a, it) { return a + (isR(it.p) ? it.v[j] || 0 : 0); }, 0), n = (s.byS || {})[x.nm] || 0;
+      var f = x.it.reduce(function (a, it) { var k = N.read(x.nm, +it.p, true, false).k; return a + (k != null && RKEYS[keyOfProd(k)] ? it.v[j] || 0 : 0); }, 0), n = (s.byS || {})[x.nm] || 0;
       return { s: x.s, f: f, n: n, r: f ? n / f : null };
     }).filter(function (x) { return x.f; }).sort(function (a, b) { return a.r - b.r; });
     if (!list.length) return '';
-    return '<div class="rst"><b>店ごとの見込み比</b>（販売数÷依頼数。198円/258円・398円/498円・598円（698円）・980円）<br>' + list.map(function (x) { return x.s + ' ' + rt(x.n, x.f) + ' <span class="sm">' + num(x.n) + '/' + num(x.f) + '</span>'; }).join('・') + '</div>';
+    return '<div class="rst"><b>店ごとの見込み比</b>（販売数÷依頼数。198円・398円・598円・980円 の商品）<br>' + list.map(function (x) { return x.s + ' ' + rt(x.n, x.f) + ' <span class="sm">' + num(x.n) + '/' + num(x.f) + '</span>'; }).join('・') + '</div>';
   }
   function drawSales() {
-    var cf = 0, ca = 0, cum = 0, n = 0, rows = [], pf = {}, pa = {}, mP = {}, mCalc = 0;
+    var cf = 0, ca = 0, cum = 0, n = 0, rows = [], pf = {}, pa = {}, mP = {}, mCalc = 0, mU = {}, umD = [];
     uptoS.forEach(function (d) {
       var i = idx(d), f = amtF(i), s = sales[d], a = s ? s.amt : null, diff = null;
       if (s) {
         cf += f; ca += a; cum += a - f; diff = a - f; n++;
-        KEYS.forEach(function (k) { pf[k] = (pf[k] || 0) + cntF(k, i); pa[k] = (pa[k] || 0) + (s.cnt[k] || 0); });
-        Object.keys(s.byP).forEach(function (p) { mP[p] = (mP[p] || 0) + s.byP[p]; });
+        KEYS.forEach(function (k) { pf[k] = (pf[k] || 0) + cntF(k, i); });
+        Object.keys(s.cnt).forEach(function (k) { pa[k] = (pa[k] || 0) + s.cnt[k]; });
+        Object.keys(s.byP).forEach(function (x) { var b = s.byP[x], t = mP[x] || (mP[x] = { k: b.k, p: b.p, n: 0, f: 0 }); t.n += b.n; t.f += b.f; });
+        Object.keys(s.um).forEach(function (p) { mU[p] = (mU[p] || 0) + s.um[p]; });
+        if (Object.keys(s.um).length) umD.push(md(d) + ' ' + Object.keys(s.um).map(function (p) { return p + '円×' + s.um[p]; }).join('・'));
         mCalc += s.calc;
       }
       var st = s === undefined ? '<span class="wait">読込中</span>' : s === null ? '<span class="wait">未取得</span>' : yen(a);
@@ -485,13 +542,13 @@ window.DEC12_KARI1 = (function () {
       if (withR && s) { var sa = s.rN || 0, sf = 0; KEYS.forEach(function (k) { if (RKEYS[k]) sf += cntF(k, i); }); rTot = sf ? '<br><span class="sm">見込み比</span> ' + rt(sa, sf) : ''; }
       rows.push('<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="s' + d + '"><td>' + md(d) + rTot + '</td><td>' + yen(f) + '</td><td>' + st + '</td><td>' + sg(diff, yen) + '</td><td>' + (s ? sg(cum, yen) : '') + '</td></tr>');
       var fc = {}; KEYS.forEach(function (k) { fc[k] = cntF(k, i); });
-      var det = s ? detTable(s.byP, fc, s.amt, s.calc, withR) + (withR ? storeR(s, d) : '')
-        : KEYS.filter(function (k) { return fc[k]; }).map(function (k) { return NAME[k] + '：– ／ 見込み ' + num(fc[k]); }).join('<br>');
+      var det = s ? detTable(s.byP, fc, s.amt, s.calc, withR, d, s.um) + (withR ? storeR(s, d) : '')
+        : KEYS.filter(function (k) { return fc[k]; }).map(function (k) { return nm(k, d) + '：– ／ 見込み ' + num(fc[k]); }).join('<br>');
       rows.push('<tr class="det" data-p="s' + d + '" hidden><td colspan="5">' + (det || '–') + '</td></tr>');
     });
     if (n) {   // 12月の合計（販売数が取れた日だけ）。押すと月の商品ごとの合計
       rows.push('<tr class="d mon" data-k="sMON"><td>12月の合計<br><span class="sm">' + n + '日分</span></td><td>' + yen(cf) + '</td><td>' + yen(ca) + '</td><td></td><td>' + sg(ca - cf, yen) + '</td></tr>');   // 差は累計の差の列へ（375px で欠けないように）
-      rows.push('<tr class="det" data-p="sMON" hidden><td colspan="5">' + detTable(mP, pf, ca, mCalc) + '</td></tr>');
+      rows.push('<tr class="det" data-p="sMON" hidden><td colspan="5">' + detTable(mP, pf, ca, mCalc, false, today, mU) + '</td></tr>');
     }
     waitS.forEach(function (d) { rows.push('<tr class="d"><td>' + md(d) + '</td><td>' + yen(amtF(idx(d))) + '</td><td colspan="3"><span class="wait">23:59 の確定待ち（朝6:30以降に出ます）</span></td></tr>'); });
     var opened = [].map.call(document.querySelectorAll('#sT tr.d.open'), function (t) { return t.dataset.k; });   // 読み込みの途中で描き直しても開いた行は開いたまま
@@ -503,17 +560,23 @@ window.DEC12_KARI1 = (function () {
     var futS = F.dates.filter(function (d) { return d >= today; }), cumS = F.amt.slice(0, idx(futS[0] || '2026-12-32')).reduce(function (s, v) { return s + v; }, 0);
     $('sFut').innerHTML = futS.map(function (d) {
       var i = idx(d); cumS += F.amt[i];
-      var det = KEYS.filter(function (k) { return cntF(k, i); }).map(function (k) { return NAME[k] + ' ' + num(cntF(k, i)); }).join('・');
+      var det = KEYS.filter(function (k) { return cntF(k, i); }).map(function (k) { return nm(k, d) + ' ' + num(cntF(k, i)); }).join('・');
       return '<tr class="d' + (d >= '2026-12-25' ? ' after' : '') + '" data-k="f' + d + '"><td>' + md(d) + '</td><td>' + yen(F.amt[i]) + '</td><td>' + yen(cumS) + '</td></tr><tr class="det" data-p="f' + d + '" hidden><td colspan="3">' + det + '</td></tr>';
     }).join('');
-    $('pT').innerHTML = KEYS.filter(function (k) { return pf[k] || pa[k]; }).map(function (k) {
-      return '<tr><td>' + NAME[k] + '</td><td>' + num(pf[k] || 0) + '</td><td>' + num(pa[k] || 0) + '</td><td>' + sg((pa[k] || 0) - (pf[k] || 0), num) + '</td><td>' + pct(pa[k] || 0, pf[k] || 0) + '</td></tr>';
+    $('pT').innerHTML = order(KEYS.concat(Object.keys(pa))).filter(function (k) { return pf[k] || pa[k]; }).map(function (k) {
+      return '<tr><td>' + nm(k) + '</td><td>' + num(pf[k] || 0) + '</td><td>' + num(pa[k] || 0) + '</td><td>' + sg((pa[k] || 0) - (pf[k] || 0), num) + '</td><td>' + pct(pa[k] || 0, pf[k] || 0) + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="wait">–</td></tr>';
     $('sF').textContent = yen(cf); $('sA').textContent = yen(ca); $('sD').innerHTML = n ? sg(ca - cf, yen) : '–';
     var m24 = F.amt.slice(0, 24).reduce(function (s, v) { return s + v; }, 0), mAll = F.amt.reduce(function (s, v) { return s + v; }, 0);
     $('sNote').innerHTML = '実績の金額はエスマルシェの「売上金額（税抜）」（手数料を引く前）。点数は販売数。エスマルシェの最終更新が 23:59 の日だけで累計を比べています（' + n + '日分。前日の分は朝6:30以降に入ります。20:00 時点の値は使いません）。<br>' +
-      '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。12/25からは198円→258円・398円→498円）。';
+      '見込みの合計：12/1〜24 ' + yen(m24) + '・12月 ' + yen(mAll) + '（標準の値段で計算。12/25からは198円→258円・398円→498円）。<br>' +
+      '点数は商品ごと（' + N.src() + 'で 258円・238円→198円の商品 など。値段が変わっても同じ商品にまとめる）。' +
+      (umD.length ? '<br><span class="minus">読み替え表に無い値段（数に入れていない）：' + umD.join('／') + '</span>' : '');
   }
+  N.on(function () {   // 読み替え表・今の値段が届いたら数え直す
+    Object.keys(salesRaw).forEach(function (d) { sales[d] = salesRaw[d] ? parseDay(salesRaw[d]) : null; });
+    drawSales();
+  });
   function loadSales() {
     if (!uptoS.length) { drawSales(); return; }
     if (M && M.sales) { loadSalesGas(); return; }
@@ -521,7 +584,7 @@ window.DEC12_KARI1 = (function () {
     // Cloud Run の getRangeData：12/1〜昨日の getDayData を1回で
     runApi('getRangeData', { from: uptoS[0], to: uptoS[uptoS.length - 1] }).then(function (res) {
       if (!res || !res.dates || typeof res.dates !== 'object') throw new Error('読めません');
-      uptoS.forEach(function (d) { sales[d] = res.dates[d] ? parseDay(res.dates[d]) : null; });
+      uptoS.forEach(function (d) { salesRaw[d] = res.dates[d] || null; sales[d] = res.dates[d] ? parseDay(res.dates[d]) : null; });
       drawSales();
     }).catch(loadSalesGas);
   }
@@ -532,7 +595,7 @@ window.DEC12_KARI1 = (function () {
         (function (d) {
           running++;
           var p = M && M.sales ? Promise.resolve(M.sales[d] ? { stores: M.sales[d] } : {}) : within10(function () { return jsonp(GAS + '?action=getDayData&date=' + encodeURIComponent(d)); });
-          p.then(function (res) { sales[d] = res && res.stores ? parseDay(res.stores) : null; },
+          p.then(function (res) { salesRaw[d] = res && res.stores || null; sales[d] = res && res.stores ? parseDay(res.stores) : null; },
                  function () { sales[d] = null; $('msg').textContent = '売上を読めなかった日があります。開き直すともう一度読みます。'; })
            .then(function () { running--; drawSales(); next(); });
         })(list.shift());
@@ -590,8 +653,12 @@ window.DEC12_KARI1 = (function () {
   function kg(v) { return (Math.round(v * 10) / 10).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
   function num(v) { return Math.round(v).toLocaleString('ja-JP'); }
   function sgn(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + kg(Math.abs(v)); }
-  function keyOf(lbl) { var m = String(lbl).replace('臨#', '').match(/¥(\d+)/); if (!m) return null;
-    return { '99': '99', '198': '198', '258': '198', '398': '398', '498': '398', '598': '598', '698': '598', '980': '980', '798': '798', '360': '360', '298': '298' }[m[1]] || null; }
+  // ラベル（納品_臨#¥258・¥198 など）→ 商品のくくり。読み替え表（SG_NEDAN）で。'360'＝大袋。表に無ければ null（2026-12-27 固定の表から置き換え）
+  var N = window.SG_NEDAN, umN = {};
+  function keyOf(lbl, store) { var m = /(臨#)?[¥￥](\d+)/.exec(String(lbl)); if (!m) return null;
+    var k = N.read(store, +m[2], !!m[1], false).k;
+    if (k == null) { umN[m[2]] = 1; return null; }
+    return k === '大袋' ? '360' : k; }
   function zero() { var o = {}; STK.forEach(function (k) { o[k] = 0; }); return o; }
   function runApi(action, params, ms) {
     if (M && M.api) return M.api(action, params);
@@ -618,6 +685,8 @@ window.DEC12_KARI1 = (function () {
 
   function calc(r) {
     var warn = [], at = {};
+    if (r[4] && r[4].success) N.update(r[4]);   // 読み替え表・今の値段（上の販売数も数え直す）
+    umN = {};
     // ---- 日報の納品（ヤオコーの店だけ）
     var g = r[3], ship = {}, lastNippo = '';
     if (g && g.dates) Object.keys(g.dates).forEach(function (dt) {
@@ -627,7 +696,7 @@ window.DEC12_KARI1 = (function () {
         if (sn.indexOf('ヤオコー') !== 0) return;
         var s = stores[sn] || {};
         if (s.timestamp && String(s.timestamp) > lastNippo) lastNippo = String(s.timestamp);
-        (s.items || []).forEach(function (it) { if (String(it.label).indexOf('納品_') !== 0) return; var k = keyOf(it.label); if (!k) return; o[k] += (+it.value || 0); any = true; });
+        (s.items || []).forEach(function (it) { if (String(it.label).indexOf('納品_') !== 0) return; var k = keyOf(it.label, sn); if (!k || !(k in o)) return; o[k] += (+it.value || 0); any = true; });
       });
       if (any) ship[+dt.slice(8, 10)] = o;
     });
@@ -660,11 +729,16 @@ window.DEC12_KARI1 = (function () {
     var z = r[4], storeKg = 0, storeN = {}, storeOK = !!(z && z.success && z.items);
     if (storeOK) {
       REQ.forEach(function (k) { storeN[k] = 0; });
-      Object.keys(z.items).forEach(function (sn) { var mm = z.items[sn] || {}; Object.keys(mm).forEach(function (lb) { var k = keyOf(lb); if (k && GW[k]) storeN[k] += +(mm[lb] && mm[lb].zan) || 0; }); });
+      // items＝定番4商品（Cloud Run が読み替え表で 258円 などを足した後）・extras＝それ以外の値段ごと（980円・798円 はここ）
+      [z.items, z.extras || {}].forEach(function (src) {
+        Object.keys(src).forEach(function (sn) { var mm = src[sn] || {}; Object.keys(mm).forEach(function (lb) { var k = keyOf(lb, sn); if (k && GW[k]) storeN[k] += +(mm[lb] && mm[lb].zan) || 0; }); });
+      });
       REQ.forEach(function (k) { storeKg += storeN[k] * GW[k]; });
       at.sales = z.esm ? (z.esm.date || '') + ' ' + (z.esm.updateTime || '') : (z.actualDate || '');
       if (z.fallback) warn.push('店の在庫は ' + (z.actualDate || '前の日') + ' の値');
     } else warn.push('店の在庫を読めませんでした（引かずに計算しています）');
+    if (Object.keys(umN).length) warn.push('読み替え表に無い値段（納品・在庫に入れていない）：' + Object.keys(umN).map(function (p) { return p + '円'; }).join('・'));
+    REQ.forEach(function (k) { NMK[k] = N.label(k, td); });   // 見出し「198円（今は238円）」
     // ---- 日ごと
     var days = F.dates.filter(function (d) { return d >= td && d <= END; });
     var cumS = stockKg + GENBA_EXTRA_KG * LMR, cumN = 0, rows = [], worst = null, storeLeft = storeKg, harvTot = 0, needTot = 0, needDet = [];
