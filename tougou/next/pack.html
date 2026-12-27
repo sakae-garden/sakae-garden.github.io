@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="sg-build" content="pack-20261227-22">
+<meta name="sg-build" content="pack-20261227-23">
 <title>12月の袋詰め | 栄ガーデン</title>
 <!--
   12月の袋詰め（年末に詰めきれない分の前倒し）。杉さん依頼 2026-12-13（運営チャット）。杉さん用。
@@ -130,9 +130,12 @@ function keyOf(lbl,sn){return rd(lbl,sn,false).k;}
 function zero(){var o={};STK.forEach(function(k){o[k]=0;});return o;}
 function runApi(action,params,ms){var ac=window.AbortController?new AbortController():null;var t=ac&&setTimeout(function(){ac.abort();},ms||10000);
   return fetch(RUN_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac?ac.signal:undefined,body:JSON.stringify({action:action,params:params||{}})})
-  .then(function(x){clearTimeout(t);return x.json();},function(e){clearTimeout(t);throw e;});}
+  .then(function(x){clearTimeout(t);if(x.status===429){var e=new Error('rate_limited');e.ra=raMs(x);throw e;}return x.json();},function(e){clearTimeout(t);throw e;});}
+// 429（回数制限）は Retry-After の秒だけ待ってから読み直す（無い・読めないときは10秒。CORS で見えないので今は常に10秒。2026-12-27）
+function raMs(x){var s=+(x.headers&&x.headers.get('Retry-After'));return (s>0&&s<=120?s:10)*1000;}
+function backoff(e,ms){return wait_(e&&e.ra?e.ra:ms);}
 function api2(a,p){var tries=0;  // 3回まで・間をあけて（混むと Cloud Run が 429 を返す。すぐ投げ直すとまた 429。2026-12-27）
-  function go(){tries++;return runApi(a,p,20000).then(function(r){if(!r||r.success===false)throw new Error((r&&r.error)||'ng');return r;}).catch(function(e){if(tries<3)return wait_(tries*2000).then(go);throw e;});}
+  function go(){tries++;return runApi(a,p,20000).then(function(r){if(!r||r.success===false)throw new Error((r&&r.error)||'ng');return r;}).catch(function(e){if(tries<3)return backoff(e,tries*2000).then(go);throw e;});}
   return go().catch(function(){return null;});}
 // 日報の納品・販売数（10秒で切れると出荷を計画で引いて在庫がぶれていた。2026-12-27）。
 // まず全体を25秒まで待って1回で読む。だめなら1日ずつ順番に（1日25秒×3回まで・間をあける。同時に何本も投げると 429 になる）。
@@ -140,23 +143,26 @@ function api2(a,p){var tries=0;  // 3回まで・間をあけて（混むと Clo
 function okR(r){if(!r||r.success===false||!r.dates)throw new Error((r&&r.error)||'ng');return r;}
 function wait_(ms){return new Promise(function(res){setTimeout(res,ms);});}
 function rangeByDay(a,b){var out={dates:{},fail:[]};function put(r){Object.keys(r.dates).forEach(function(dt){out.dates[dt]=r.dates[dt];});}
-  function whole(n){return runApi('getRangeData',{from:ymd(a),to:ymd(b)},25000).then(okR).catch(function(e){if(n<2)return wait_(2000).then(function(){return whole(n+1);});throw e;});}
+  function whole(n){return runApi('getRangeData',{from:ymd(a),to:ymd(b)},25000).then(okR).catch(function(e){if(n<2)return backoff(e,2000).then(function(){return whole(n+1);});throw e;});}
   return whole(1).then(function(r){put(r);return out;},function(){
     var x=a;function next(){if(x>b)return Promise.resolve(out);var d=x++,tries=0;
-      function go(){tries++;return runApi('getRangeData',{from:ymd(d),to:ymd(d)},25000).then(okR).catch(function(e){if(tries<3)return wait_(tries*1500).then(go);throw e;});}
+      function go(){tries++;return runApi('getRangeData',{from:ymd(d),to:ymd(d)},25000).then(okR).catch(function(e){if(tries<3)return backoff(e,tries*1500).then(go);throw e;});}
       return go().then(put,function(){out.fail.push(d);}).then(next);}
     return next();});}
-function load(){srv.loaded=false;render();
+var loadGen=0;  // 読み込みが重なったら新しい方だけ使う（429 で10秒待った古い読み込みが後から上書きしないように。2026-12-27）
+function load(){var gen=++loadGen;srv.loaded=false;render();
   var from=st.start?Math.min(st.start.d+1,today):today;
   var to=Math.min(31,today+1);
+  // 出荷（from〜明日）と先週の販売数（8日前〜昨日）を1本で読み、日で分ける（2本だと 429 に近づく。2026-12-27）
+  function part(all,a,b){var o={dates:{},fail:all.fail.filter(function(x){return x>=a&&x<=b;})};
+    Object.keys(all.dates).forEach(function(dt){var dd=+dt.slice(8,10);if(dt.slice(0,7)==='2026-12'&&dd>=a&&dd<=b)o.dates[dt]=all.dates[dt];});return o;}
   Promise.all([
-    rangeByDay(from,to),
+    rangeByDay(Math.min(from,today-8),to),
     api2('getHaitatsu',{}),
     api2('getYaokoZaiko',{date:ymd(today)}),
-    rangeByDay(today-8,today-1),
     api2('getYaokoZaiko',{date:ymd(today-1)})
-  ]).then(function(res){
-    var g=res[0],h=res[1],z=res[2],g7=res[3],zy=res[4];
+  ]).then(function(res){if(gen!==loadGen)return;
+    var all=res[0],h=res[1],z=res[2],zy=res[3],g=part(all,from,to),g7=part(all,today-8,today-1);
     srv.shipFail={};g.fail.forEach(function(x){srv.shipFail[x]=1;});srv.soldFail=g7.fail.slice();
     if(z&&z.success)NE.update(z);else if(zy&&zy.success)NE.update(zy);UMN={};  // 読み替え表・今の値段（数える前に）
     srv.storeY=null;if(zy&&zy.success&&zy.items){var oy=zero();Object.keys(zy.items).forEach(function(sn){var m=zy.items[sn]||{};Object.keys(m).forEach(function(lb){var k=keyOf(lb,sn);if(k&&!isRaw(sn,k,today))oy[k]+=(+(m[lb]&&m[lb].zan)||0);});});srv.storeY=oy;}srv.ship={};srv.est={};

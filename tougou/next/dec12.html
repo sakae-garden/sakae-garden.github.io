@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f4f1ea">
-<meta name="sg-build" content="dec12-20261227-2">
+<meta name="sg-build" content="dec12-20261227-3">
 <title>12月の見込みと実績 | 栄ガーデン</title>
 <!--
   12月だけの見込みと実績（杉さん依頼 2026-12-02 18:48。運営チャット）。見るだけの画面。
@@ -341,12 +341,18 @@ window.DEC12_KARI1 = (function () {
   // 読み込み（指示 20261204-2320）：まず Cloud Run nippo-api（ログイン不要・袋出し管理の tanaList と同じ）を1回ずつ並べて読む。
   // 8秒で返らない・読めないときだけ今までの GAS（kari.list・getDayData）。GAS は1回10秒で、駄目なら1回だけ読み直して、それでも駄目なら「読めず」
   var RUN_API = 'https://nippo-api-7lc5gs4g6q-an.a.run.app/api';
-  function runApi(action, params) {
+  // 429（回数制限）は Retry-After の秒（無い・読めないときは10秒）だけ待って Cloud Run を読み直す。2回まで。GAS へ逃げるのはそれでも駄目なとき（2026-12-27）
+  function raMs(x) { var s = +(x.headers && x.headers.get('Retry-After')); return (s > 0 && s <= 120 ? s : 10) * 1000; }
+  function runApi(action, params, n) {
     var ac = window.AbortController ? new AbortController() : null;
     var timer = ac && setTimeout(function () { ac.abort(); }, 8000);
     return fetch(RUN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac ? ac.signal : undefined,
                             body: JSON.stringify({ action: action, params: params }) })
-      .then(function (x) { clearTimeout(timer); return x.json(); }, function (e) { clearTimeout(timer); throw e; });
+      .then(function (x) {
+        clearTimeout(timer);
+        if (x.status === 429 && (n || 0) < 2) { var ms = raMs(x); return new Promise(function (ok) { setTimeout(ok, ms); }).then(function () { return runApi(action, params, (n || 0) + 1); }); }
+        return x.json();
+      }, function (e) { clearTimeout(timer); throw e; });
   }
   function within10(fn) {   // GAS の読み取り：10秒で見切って1回だけ読み直す
     function once() { return new Promise(function (ok, ng) { var t = setTimeout(function () { ng(new Error('時間切れ')); }, 10000); fn().then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); ng(e); }); }); }
@@ -614,12 +620,17 @@ window.DEC12_KARI1 = (function () {
     if (k == null) { umN[m[2]] = 1; return null; }
     return k === '大袋' ? '360' : k; }
   function zero() { var o = {}; STK.forEach(function (k) { o[k] = 0; }); return o; }
-  function runApi(action, params, ms) {
+  function raMs(x) { var s = +(x.headers && x.headers.get('Retry-After')); return (s > 0 && s <= 120 ? s : 10) * 1000; }
+  function runApi(action, params, ms, n) {   // 429 は Retry-After（無ければ10秒）待って2回まで読み直す（2026-12-27）
     if (M && M.api) return M.api(action, params);
     var ac = window.AbortController ? new AbortController() : null;
     var t = ac && setTimeout(function () { ac.abort(); }, ms || 12000);
     return fetch(RUN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ac ? ac.signal : undefined, body: JSON.stringify({ action: action, params: params }) })
-      .then(function (x) { clearTimeout(t); return x.json(); }, function (e) { clearTimeout(t); throw e; });
+      .then(function (x) {
+        clearTimeout(t);
+        if (x.status === 429 && (n || 0) < 2) { var w = raMs(x); return new Promise(function (ok) { setTimeout(ok, w); }).then(function () { return runApi(action, params, ms, (n || 0) + 1); }); }
+        return x.json();
+      }, function (e) { clearTimeout(t); throw e; });
   }
   function soft(p) { return p.catch(function () { return null; }); }
   if (!F) return;
